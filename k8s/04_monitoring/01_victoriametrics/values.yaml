@@ -24,7 +24,7 @@ vmsingle:
         cpu: "250m"
         memory: "512Mi"
       limits:
-        memory: "1536Mi"
+        memory: "2Gi"
 
 # --- Scrapers Configuration ---
 kubelet:
