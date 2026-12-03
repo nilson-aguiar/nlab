@@ -1,0 +1,50 @@
+# Cluster Health Evaluation — Action Plan
+
+This directory contains actionable, self-contained remediation and improvement tasks generated from the read-only health audit of the 3-node homelab cluster (`homelab-0`, `homelab-1`, `homelab-2` running **k3s `v1.35.8+k3s1`** on **NixOS 26.05**) performed on **2026-12-03**.
+
+Each file is designed to be worked on independently as a GitOps PR (feature branch rebased on `origin/main` — never running `helmfile apply` or `./k8s/update-all.sh`), NixOS rebuild, hardware change, or guided live maintenance step.
+
+---
+
+## Action Checklist
+
+| Status | # | Action | Priority | Type | Summary |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| - [ ] | 01 | [Replace Pre-Fail SSDs & Reduce Btrfs Write Amplification](./01-ssd-endurance-and-btrfs-write-amplification.md) | Critical | Hardware + NixOS | Replace failing `homelab-1` `/dev/sda` (`whenFailed: now`), audit ~200 GB NVMe usage, plan TLC NVMe upgrades (current QLC NVMes at 196–221% wear), disable Btrfs CoW on storage paths. |
+| - [ ] | 02 | [Rebuild Diverged `postgres-3` Replica](./02-rebuild-postgres-3-replica.md) | Critical | Live Maintenance | `postgres-3` stuck on Timeline 6 since Nov 24 (looping WAL errors every 5s and serving stale reads in `postgres-ro`). Take safety dump and rebuild cleanly from `postgres-1`. |
+| - [ ] | 03 | [Enable PostgreSQL Backups & Fix Longhorn SystemBackups](./03-enable-postgresql-backups.md) | Critical | GitOps PR | Configure CNPG `ScheduledBackup` (`VolumeSnapshot` or Barman WAL/S3) for all 12 DBs, remove nonexistent `postgres-replica-storage` selector, stagger `system-backup-monthly`. |
+| - [ ] | 04 | [Refactor 5x Per-Minute `stash` CronJobs & Secretize Token](./04-refactor-stash-cronjobs.md) | Critical | GitOps PR | Replace 7,200 Pods/day (`*/1 * * * *`) with a single polling Deployment (or `*/10`–`*/15`), cutting etcd/SSD wear & VictoriaMetrics cardinality; move plaintext `TOKEN` to SOPS Secret. |
+| - [ ] | 05 | [Stabilize `kube-vip` Control-Plane Static Pods](./05-stabilize-kube-vip.md) | High | NixOS Rebuild | Fix ~daily `kube-vip` crashes (33–34 restarts/node) by relaxing lease timers (`15/10/2`), adding `system-node-critical` priority & requests, and upgrading past v1.1.2 IPVS panic. |
+| - [ ] | 06 | [Fix Active OOMKill Loops (`vmsingle` & `jellyfin`)](./06-fix-oomkills-vmsingle-jellyfin.md) | High | GitOps PR | Raise `vmsingle` limit (`1536Mi` -> `2.5Gi–3Gi`, 24 OOMKills) and `jellyfin` limit (`512Mi` -> `2Gi`, 17 OOMKills). |
+| - [ ] | 07 | [Improve Cluster & LAN DNS High Availability](./07-improve-dns-high-availability.md) | High | GitOps PR + k3s | Scale `coredns` (`1/1`) to 2–3 replicas, prevent CoreDNS->Pi-hole circular lookup loops, add requests/limits and redundancy to `pihole` (`1/1` BestEffort). |
+| - [ ] | 08 | [Enable Alertmanager Notifications & Metrics Coverage](./08-enable-alerting-and-metrics-coverage.md) | High | GitOps PR + NixOS | Add `VMAlertmanagerConfig` receivers, expose k3s `etcd`/`scheduler`/`controller-manager`/`proxy` metrics, enable Longhorn & ArgoCD ServiceMonitors, fix `issuerName`. |
+| - [ ] | 09 | [Disable MetalLB FRR Stack & Fix IP Pool Range](./09-metallb-disable-frr-and-fix-ip-pool.md) | Medium | GitOps PR | Disable unused FRR (removes 16 containers across 3 nodes), change `192.168.1.192/26` to `192.168.1.192-192.168.1.250` so `.255` LAN broadcast isn't in pool, enable `avoidBuggyIPs`. |
+| - [ ] | 10 | [Tune Longhorn Settings & Migrate `RWX` to `RWO`](./10-longhorn-tuning-and-rwx-to-rwo-migration.md) | Medium | GitOps PR + Maintenance | Set `guaranteedInstanceManagerCPU`, `nodeDownPodDeletionPolicy`, `replicaAutoBalance`, `orphanResourceAutoDeletion`; align `homelab-0` `slower-ssd` reserve; migrate 4 `RWX` PVCs to `RWO`. |
+| - [ ] | 11 | [Resolve ArgoCD Drift, Drain-Blocking PDB & Unused Dex](./11-argocd-drift-pdb-and-dex-cleanup.md) | Medium | GitOps PR + Live Sync | Inspect & sync `OutOfSync` `networking` and `pihole-dns`, disable `argocd-redis` drain-blocking PDB (`minAvailable: 1` on 1 replica), disable unused `dex`, replace SOPS `hostPath`. |
+| - [ ] | 12 | [Fix Resource Requests, Node Skew, Strategies & Plex](./12-resource-requests-scheduling-and-app-fixes.md) | Medium | GitOps PR | Add requests/limits to 40+ `BestEffort` pods, rebalance `homelab-2` (56 pods vs 27 on `homelab-1`), switch `tinfoil-hat-qbittorrent` to `Recreate`, fix Plex probes/`PLEX_NO_AUTH_NETWORKS`/initContainer. |
+| - [ ] | 13 | [Harden Security & Pin Mutable Image Tags](./13-security-hardening-and-pin-images.md) | Low | GitOps PR + NixOS | Pin `:latest`/`:stable` tags (`vaultwarden`, `argo-cd-helmfile`, `busybox`), enable NixOS firewall carefully, restrict kubeconfig mode (`0600`), harden SSH, review Postgres LAN exposure. |
+| - [ ] | 14 | [Clean Up Orphaned Resources & Stale Namespaces](./14-cleanup-orphaned-resources-and-namespaces.md) | Low | Maintenance + GitOps PR | Remove duplicate `default/postgres` Service/VMPodScrape, released `emulatorjs` PV, 14 stale Longhorn BackupVolumes, `influxdb` (`32Gi`), 7 empty/stale namespaces, and duplicate Ingresses. |
+
+---
+
+## Suggested Execution Order
+
+1. **Immediate (Data & Hardware Safety)**:
+   - [02-rebuild-postgres-3-replica.md](./02-rebuild-postgres-3-replica.md) (stop stale reads & replication slot errors)
+   - [03-enable-postgresql-backups.md](./03-enable-postgresql-backups.md) (protect all 12 DBs before hardware swaps)
+   - [04-refactor-stash-cronjobs.md](./04-refactor-stash-cronjobs.md) (halt 14,400 containers/day SSD & VictoriaMetrics churn immediately)
+   - [01-ssd-endurance-and-btrfs-write-amplification.md](./01-ssd-endurance-and-btrfs-write-amplification.md) (evict & replace failing `homelab-1` `/dev/sda`, reclaim NVMe space, plan NVMe swaps)
+
+2. **Quick GitOps PR #1 (Stability & Observability)**:
+   - [06-fix-oomkills-vmsingle-jellyfin.md](./06-fix-oomkills-vmsingle-jellyfin.md)
+   - [05-stabilize-kube-vip.md](./05-stabilize-kube-vip.md)
+   - [08-enable-alerting-and-metrics-coverage.md](./08-enable-alerting-and-metrics-coverage.md)
+   - [09-metallb-disable-frr-and-fix-ip-pool.md](./09-metallb-disable-frr-and-fix-ip-pool.md)
+
+3. **Quick GitOps PR #2 (Resilience, Scheduling & Cleanup)**:
+   - [11-argocd-drift-pdb-and-dex-cleanup.md](./11-argocd-drift-pdb-and-dex-cleanup.md)
+   - [07-improve-dns-high-availability.md](./07-improve-dns-high-availability.md)
+   - [10-longhorn-tuning-and-rwx-to-rwo-migration.md](./10-longhorn-tuning-and-rwx-to-rwo-migration.md)
+   - [12-resource-requests-scheduling-and-app-fixes.md](./12-resource-requests-scheduling-and-app-fixes.md)
+   - [13-security-hardening-and-pin-images.md](./13-security-hardening-and-pin-images.md)
+   - [14-cleanup-orphaned-resources-and-namespaces.md](./14-cleanup-orphaned-resources-and-namespaces.md)
