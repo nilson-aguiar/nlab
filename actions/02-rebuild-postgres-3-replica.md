@@ -3,12 +3,21 @@
 - **Priority**: Critical
 - **Category**: Database
 - **Type**: Live Maintenance
-- **Status**: Todo
+- **Status**: Done (2026-12-03)
 - **Related Files**:
   - [k8s/05_cluster-features/01_database/postgres-cluster/cluster.yaml](../k8s/05_cluster-features/01_database/postgres-cluster/cluster.yaml)
   - [k8s/05_cluster-features/01_database/helmfile.yaml](../k8s/05_cluster-features/01_database/helmfile.yaml)
   - [03-enable-postgresql-backups.md](./03-enable-postgresql-backups.md)
   - [10-longhorn-tuning-and-rwx-to-rwo-migration.md](./10-longhorn-tuning-and-rwx-to-rwo-migration.md)
+  - [14-cleanup-orphaned-resources-and-namespaces.md](./14-cleanup-orphaned-resources-and-namespaces.md)
+
+## Resolution (2026-12-03)
+
+- `postgres-3` was rebuilt cleanly on `homelab-0` (`10.42.0.43`) backed by a fresh 30Gi PVC (`pvc-5b562eb1-a183-4298-bf2c-f3df79ee82fd`).
+- Live verification (`kubectl get cluster postgres -n cloudnative-pg -o yaml` & `kubectl logs`) confirms all 3 instances (`postgres-1`, `postgres-2`, `postgres-3`) report `healthy` on **Timeline 7**, with `postgres-3` streaming WAL cleanly (`started streaming WAL from primary at 27/F7000000 on timeline 7`).
+- **Remaining follow-ups**:
+  - Clean up the old diverged `30Gi` `Released` PV / detached Longhorn volume (`pvc-66601c55-92b6-40dd-becd-92128ebfdc74`), now tracked in [14-cleanup-orphaned-resources-and-namespaces.md](./14-cleanup-orphaned-resources-and-namespaces.md).
+  - Note that the new `postgres-3` volume also scheduled onto `homelab-0`'s `slower-ssd` (`/data`) because `storageReserved` there is still `0`; see [10-longhorn-tuning-and-rwx-to-rwo-migration.md](./10-longhorn-tuning-and-rwx-to-rwo-migration.md).
 
 ## Problem & Observed Evidence
 
