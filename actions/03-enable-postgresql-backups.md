@@ -69,6 +69,6 @@ Choose one (or both) of these CNPG-native approaches:
 
 ## Risks & Dependencies
 
-- **Depends on [02-rebuild-postgres-3-replica.md](./02-rebuild-postgres-3-replica.md)**: Rebuild `postgres-3` first so `prefer-standby` backups always have a healthy standby on Timeline 7.
+- **Unblocked ([02-rebuild-postgres-3-replica.md](./02-rebuild-postgres-3-replica.md) is Done)**: All 3 Postgres instances are healthy on Timeline 7 (`2026-12-03`), so `prefer-standby` backups can proceed safely (clean up the old `postgres-3` `Released` PV in [14-cleanup-orphaned-resources-and-namespaces.md](./14-cleanup-orphaned-resources-and-namespaces.md)).
 - **Schedule collision**: `backup-monthly` and `system-backup-monthly` both currently share `0 2 1 * ?`; staggering them prevents NFS saturation and snapshot timeouts.
 - **Encryption reminder**: Keep any S3/NAS backup credentials in `secrets/*.secret.yaml` encrypted with SOPS (`sops -e -i`).

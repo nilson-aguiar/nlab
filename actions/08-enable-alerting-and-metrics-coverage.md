@@ -13,7 +13,7 @@
 
 ## Problem & Observed Evidence
 
-You have a full VictoriaMetrics stack (`vmagent`, `vmsingle`, `vmalert`, `vmalertmanager`, `vm-grafana`) with **38 active `VMRule` groups**, yet major issues (9-day broken `postgres-3`, 24× `vmsingle` OOMKills, 200%+ NVMe wear, daily `kube-vip` crashes) went undetected because:
+You have a full VictoriaMetrics stack (`vmagent`, `vmsingle`, `vmalert`, `vmalertmanager`, `vm-grafana`) with **38 active `VMRule` groups**, yet major issues (a 9-day diverged `postgres-3` [now rebuilt], 24× `vmsingle` OOMKills, 200%+ NVMe wear, daily `kube-vip` crashes) went undetected because:
 
 1. **No `VMAlertmanagerConfig` receivers exist (`kubectl get vmalertmanagerconfig -A` returned empty)**:
    - Alertmanager runs cleanly, evaluates rules, and has nowhere to send alerts.

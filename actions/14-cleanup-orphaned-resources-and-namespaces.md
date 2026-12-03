@@ -16,11 +16,11 @@ Multiple abandoned, duplicated, or orphaned resources are cluttering the cluster
 1. **Duplicate/Broken Postgres Objects in `default` Namespace (Created `2026-10-29`)**:
    - `default/service/postgres` (`LoadBalancer`, holding MetalLB IP **`192.168.1.194`**) with **`<none>` endpoints** because the CNPG pods run in `cloudnative-pg`, not `default`.
    - `default/vmpodscrape/postgres` (untracked in ArgoCD).
-2. **Released PV & Detached Longhorn Volume (`gaming/emulatorjs`)**:
-   - `persistentvolume/pvc-6c6636fa-a81b-4d83-ae14-5f7ab7711d46` (`2Gi`, `STATUS: Released`, `RECLAIM POLICY: Retain`, former claim `gaming/emulatorjs`).
-   - Corresponding Longhorn volume is `detached` / `unknown` and still taking backups/space.
+2. **Released PVs & Detached Longhorn Volumes (`postgres-3` & `gaming/emulatorjs`)**:
+   - `persistentvolume/pvc-66601c55-92b6-40dd-becd-92128ebfdc74` (`30Gi`, `STATUS: Released`, `RECLAIM POLICY: Retain`, former diverged `cloudnative-pg/postgres-3` replica). Its Longhorn volume is `detached` / `unknown` and still consumes `30Gi` of scheduled space on `homelab-0` `slower-ssd` (`postgres-3` is now safely running on `pvc-5b562eb1-a183-4298-bf2c-f3df79ee82fd`).
+   - `persistentvolume/pvc-6c6636fa-a81b-4d83-ae14-5f7ab7711d46` (`2Gi`, `STATUS: Released`, `RECLAIM POLICY: Retain`, former claim `gaming/emulatorjs`), also `detached` / `unknown` in Longhorn and still taking backups/space.
 3. **14+ Orphaned Longhorn `BackupVolume`s on NFS Backup Target**:
-   - `kubectl get backupvolumes.longhorn.io -n longhorn-system` lists ~14 backup volumes whose PVCs no longer exist (last backed up between `2026-03-15` and `2026-09-25`, e.g., `pvc-01fc104f...`, `pvc-0dadde91...`, `pvc-f3e9a352...`, etc.).
+   - `kubectl get backupvolumes.longhorn.io -n longhorn-system` lists ~14 backup volumes whose PVCs no longer exist (last backed up between `2026-03-15` and `2026-09-25`, e.g., `pvc-01fc104f...`, `pvc-0dadde91...`, `pvc-f3e9a352...`, plus any leftover `jellyfin` backup volumes after Jellyfin was removed on `2026-12-03`).
 4. **Abandoned `influxdb` Namespace (712 days old)**:
    - `deployment/influxdb` is scaled to `0/0`, leaving behind 3 bound PVCs totaling **`32Gi`** (`influxdb` `8Gi` secondary, `influxdb-backup` `16Gi` backup, `influxdb-data-influxdb-0` `8Gi` secondary), `service/influxdb`, `ingressroute/influx-ingress-route`, `networkpolicy/influxdb`, and `poddisruptionbudget/influxdb` (`ALLOWED DISRUPTIONS: 0`).
 5. **7 Empty or Stale Namespaces**:
@@ -51,15 +51,16 @@ Multiple abandoned, duplicated, or orphaned resources are cluttering the cluster
    kubectl delete namespace ai grafana-system kube-vip-system nfd-system obsidian nginx-system
    ```
 2. **Verify before deleting data-holding orphans**:
-   - Confirm `gaming/emulatorjs` (`pv/pvc-6c6636fa-a81b-4d83-ae14-5f7ab7711d46`), `manga/komga-media` (`pvc-05d12bf9...`), and `influxdb` PVCs contain no irreplaceable historical data you want to archive first:
+   - Confirm `postgres-3` is healthy on its new PVC `pvc-5b562eb1-a183-4298-bf2c-f3df79ee82fd` (`kubectl get cluster postgres -n cloudnative-pg`), and confirm `gaming/emulatorjs` (`pv/pvc-6c6636fa-a81b-4d83-ae14-5f7ab7711d46`), `manga/komga-media` (`pvc-05d12bf9...`), and `influxdb` PVCs contain no irreplaceable historical data you want to archive first:
      - Check your Synology/NFS exports (`secondary` and `backup`) to confirm `manga/komga-media` isn't sharing/pointing to active files (remember `secondary` StorageClass has `archiveOnDelete: "true"`, which renames the folder to `archived-*` on PVC deletion rather than hard-wiping it, though verifying beforehand is essential!).
    - Once confirmed:
      ```bash
+     kubectl delete pv pvc-66601c55-92b6-40dd-becd-92128ebfdc74
      kubectl delete pv pvc-6c6636fa-a81b-4d83-ae14-5f7ab7711d46
      kubectl delete namespace manga
      kubectl delete namespace influxdb
      ```
-   - Also check `longhorn-system` for the detached `pvc-6c6636fa-a81b-4d83-ae14-5f7ab7711d46` volume and prune stale `BackupVolume`s via Longhorn UI (`Backup` tab) if no longer needed for disaster recovery.
+   - Because `longhorn` / `longhorn-strict-local` PVs use `ReclaimPolicy: Retain`, also delete the corresponding detached Longhorn volumes (`pvc-66601c55-92b6-40dd-becd-92128ebfdc74` and `pvc-6c6636fa-a81b-4d83-ae14-5f7ab7711d46`) in `longhorn-system` (Longhorn UI or `kubectl delete volumes.longhorn.io -n longhorn-system ...`) if not automatically removed when the PVs are deleted, and prune stale `BackupVolume`s (including old `jellyfin` backups) via Longhorn UI (`Backup` tab) if no longer needed.
 
 ## Verification
 

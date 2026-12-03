@@ -41,7 +41,7 @@ SMART telemetry collected via Longhorn (`kubectl get nodes.longhorn.io -n longho
    - Disable scheduling and set `evictionRequested: true` on `homelab-1` -> `slower-ssd` (`/data`) so Longhorn rebuilds those replicas onto `homelab-0` / `homelab-2`.
    - Wait until `scheduledReplica` on `homelab-1` `slower-ssd` is empty (`{}`) and all affected Longhorn volumes show `ROBUSTNESS: healthy`.
 3. **Hardware replacement**:
-   - Gracefully cordon/drain `homelab-1` (`kubectl drain homelab-1 --ignore-daemonsets --delete-emptydir-data` — note `Actions 02`, `07`, and `11` first so PDBs/single-replica pods/PostgreSQL don't block or lose quorum).
+   - Gracefully cordon/drain `homelab-1` (`kubectl drain homelab-1 --ignore-daemonsets --delete-emptydir-data` — review `Actions 07` and `11` first so PDBs or single-replica DNS pods don't block or cause an outage; `postgres-3` in `Action 02` is already rebuilt).
    - Power off `homelab-1`, replace `/dev/sda` AND inspect/swap the SATA data cable (to eliminate `UDMA_CRC_Error_Count` errors).
    - Format `/dev/sda` (consider `ext4` or `xfs` instead of CoW Btrfs if updating `disko-config.nix`, or re-create `/data` cleanly with `noatime,nodatacow` / `chattr +C /data`), remount, and re-add the disk in Longhorn if its UUID changes.
 
@@ -79,6 +79,6 @@ sudo k3s crictl images
 
 ## Risks & Dependencies
 
-- **Data loss risk**: Never pull `/dev/sda` on `homelab-1` without evicting its Longhorn replicas first, and never drain a node while `postgres-3` is diverged ([02-rebuild-postgres-3-replica.md](./02-rebuild-postgres-3-replica.md)) or `argocd-redis` PDB blocks eviction ([11-argocd-drift-pdb-and-dex-cleanup.md](./11-argocd-drift-pdb-and-dex-cleanup.md)).
+- **Data loss risk**: Never pull `/dev/sda` on `homelab-1` without evicting its Longhorn replicas first, and never drain a node while `argocd-redis` PDB blocks eviction ([11-argocd-drift-pdb-and-dex-cleanup.md](./11-argocd-drift-pdb-and-dex-cleanup.md)) or without checking single-replica DNS/PostgreSQL quorum.
 - **CoW caveat**: Setting `nodatacow` or `chattr +C` on Btrfs only applies to *newly created* files/subvolumes; existing Longhorn replica files keep CoW unless recreated/copied into a `+C` directory.
 - **Dependency**: Fix [04-refactor-stash-cronjobs.md](./04-refactor-stash-cronjobs.md) before installing new NVMe drives so you don't burn endurance on the replacements.
