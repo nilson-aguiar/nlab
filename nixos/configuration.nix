@@ -12,9 +12,10 @@ let
       name: kube-vip
       namespace: kube-system
     spec:
+      priorityClassName: system-node-critical
       containers:
       - name: kube-vip
-        image: ghcr.io/kube-vip/kube-vip:v1.1.2
+        image: ghcr.io/kube-vip/kube-vip:v1.3.2
         imagePullPolicy: IfNotPresent
         args:
         - manager
@@ -23,11 +24,13 @@ let
           value: "true"
         - name: port
           value: "6443"
+        - name: vip_nodename
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
         - name: vip_interface
           value: "enp2s0"
-        - name: interface
-          value: "enp2s0"
-        - name: vip_cidr
+        - name: vip_subnet
           value: "32"
         - name: cp_enable
           value: "true"
@@ -35,27 +38,33 @@ let
           value: "kube-system"
         - name: address
           value: "192.168.1.121"
-        - name: vip_address
-          value: "192.168.1.121"
         - name: vip_leaderelection
           value: "true"
         - name: vip_leaseduration
-          value: "5"
+          value: "15"
         - name: vip_renewdeadline
-          value: "3"
+          value: "10"
         - name: vip_retryperiod
-          value: "1"
+          value: "2"
         - name: lb_enable
           value: "true"
         - name: lb_port
           value: "6443"
         - name: lb_fwdmethod
           value: "local"
+        resources:
+          requests:
+            cpu: 25m
+            memory: 32Mi
+          limits:
+            memory: 128Mi
         securityContext:
           capabilities:
             add:
             - NET_ADMIN
             - NET_RAW
+            drop:
+            - ALL
         volumeMounts:
         - mountPath: /etc/kubernetes/admin.conf
           name: kubeconfig
