@@ -68,11 +68,6 @@ releases:
     values:
       - ./values/tautulli.values.yaml
 
-  - name: jellyfin
-    <<: *bjw
-    values:
-      - ./values/jellyfin.values.yaml
-
   - name: seerr
     <<: *bjw
     values:
