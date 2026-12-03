@@ -63,6 +63,15 @@ spec:
         nameservers:
           - "8.8.8.8"
           - "8.8.4.4"
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ $.Release.Name }}-ytdlp
+              app.kubernetes.io/instance: {{ $.Release.Name }}
+              app.kubernetes.io/component: watcher
       containers:
         - name: ytdlp-watcher
           image: "{{ $.Values.image.repository }}:{{ $.Values.image.tag }}"
@@ -106,6 +115,12 @@ spec:
               value: {{ $.Values.stash.scanOnDownload | quote }}
             - name: TMPDIR
               value: /tmp
+            - name: PYTHONPYCACHEPREFIX
+              value: /tmp/pycache
+            - name: STARTUP_JITTER_MAX_SECONDS
+              value: {{ if hasKey $.Values.configs "startupJitterMaxSeconds" }}{{ $.Values.configs.startupJitterMaxSeconds | quote }}{{ else }}"45"{{ end }}
+            - name: WARM_PROBE_ENABLED
+              value: {{ $.Values.configs.warmProbeEnabled | quote }}
             - name: STASH_TOKEN
               valueFrom:
                 secretKeyRef:
@@ -136,6 +151,6 @@ spec:
         - name: tmp
           emptyDir:
             medium: Memory
-            sizeLimit: 64Mi
+            sizeLimit: 128Mi
 {{- end }}
 {{- end }}

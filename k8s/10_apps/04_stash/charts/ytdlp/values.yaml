@@ -19,6 +19,8 @@ configs:
   maxDurationSeconds: 1800
   gracefulStopTimeoutSeconds: 240
   terminationGracePeriodSeconds: 300
+  startupJitterMaxSeconds: 45
+  warmProbeEnabled: true
   # Supports either plain strings or objects with optional 'until' date (YYYY-MM-DD):
   # values:
   #   - channel: example_channel

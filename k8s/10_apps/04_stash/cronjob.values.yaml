@@ -12,3 +12,5 @@ configs:
   maxDurationSeconds: 1800
   gracefulStopTimeoutSeconds: 240
   terminationGracePeriodSeconds: 300
+  startupJitterMaxSeconds: 45
+  warmProbeEnabled: true

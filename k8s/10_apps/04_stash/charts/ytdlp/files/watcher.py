@@ -7,6 +7,8 @@ import datetime
 import json
 import logging
 import os
+import random
+import shutil
 import signal
 import stat
 import subprocess
@@ -15,8 +17,9 @@ import threading
 import time
 import urllib.error
 import urllib.request
+import zipfile
 from dataclasses import dataclass
-from typing import Mapping
+from typing import Any, Mapping
 
 
 LOG_FORMAT = "%(asctime)s [%(levelname)s] %(message)s"
@@ -58,6 +61,8 @@ class WatcherConfig:
     scan_on_download: bool
     stash_url: str
     stash_token: str
+    startup_jitter_max_seconds: int = 0
+    warm_probe_enabled: bool = True
 
 
 def _parse_bool(raw: str | None, default: bool = True) -> bool:
@@ -123,6 +128,15 @@ def load_config(env: Mapping[str, str] | None = None) -> WatcherConfig:
         scan_on_download=_parse_bool(source.get("SCAN_ON_DOWNLOAD"), default=True),
         stash_url=resolve_stash_url(source),
         stash_token=source.get("STASH_TOKEN", "").strip(),
+        startup_jitter_max_seconds=max(
+            0,
+            _parse_int(
+                source.get("STARTUP_JITTER_MAX_SECONDS"),
+                0,
+                "STARTUP_JITTER_MAX_SECONDS",
+            ),
+        ),
+        warm_probe_enabled=_parse_bool(source.get("WARM_PROBE_ENABLED"), default=True),
     )
 
 
@@ -354,6 +368,92 @@ def is_past_until_date(until_date: str, today: datetime.date | None = None) -> b
     return current > until_date
 
 
+class _SilentYtdlpLogger:
+    """No-op logger for yt_dlp.YoutubeDL during quiet offline availability probes."""
+
+    def debug(self, _msg: str) -> None:
+        pass
+
+    def info(self, _msg: str) -> None:
+        pass
+
+    def warning(self, _msg: str) -> None:
+        pass
+
+    def error(self, _msg: str) -> None:
+        pass
+
+
+def load_yt_dlp_module(yt_dlp_bin: str | None = None) -> Any | None:
+    """Import yt_dlp from site-packages or a zipapp binary so offline probes stay warm in memory."""
+    if yt_dlp_bin is None:
+        try:
+            import yt_dlp  # type: ignore[import-not-found]
+
+            logger.info(
+                "Loaded warm yt_dlp module from %s",
+                getattr(yt_dlp, "__file__", "<unknown>"),
+            )
+            return yt_dlp
+        except ImportError:
+            pass
+
+    bin_path = yt_dlp_bin or shutil.which("yt-dlp")
+    if not bin_path:
+        logger.warning("Could not locate yt-dlp binary; falling back to subprocess polling")
+        return None
+
+    if not zipfile.is_zipfile(bin_path):
+        logger.warning(
+            "yt-dlp binary at %s is not a zipapp; falling back to subprocess polling",
+            bin_path,
+        )
+        return None
+
+    if bin_path not in sys.path:
+        sys.path.insert(0, bin_path)
+    try:
+        import yt_dlp  # type: ignore[import-not-found]
+    except Exception as exc:
+        logger.warning(
+            "Failed to import warm yt_dlp module from %s (%s); falling back to subprocess polling",
+            bin_path,
+            exc,
+        )
+        return None
+
+    ver = getattr(getattr(yt_dlp, "version", None), "__version__", "unknown")
+    logger.info("Loaded warm yt_dlp module (version=%s) from %s", ver, bin_path)
+    return yt_dlp
+
+
+def probe_channel_live(yt_dlp_mod: Any, video_url: str, channel: str) -> bool:
+    """Check whether a channel is currently live without spawning a yt-dlp subprocess."""
+    ydl_opts = {
+        "quiet": True,
+        "no_warnings": True,
+        "cachedir": False,
+        "skip_download": True,
+        "socket_timeout": 20,
+        "logger": _SilentYtdlpLogger(),
+    }
+    try:
+        with yt_dlp_mod.YoutubeDL(ydl_opts) as ydl:
+            info = ydl.extract_info(video_url, download=False)
+    except Exception as exc:
+        raw = str(exc)
+        first_line = raw.splitlines()[0] if raw else type(exc).__name__
+        logger.info("Probe offline/error for channel %s: %s", channel, first_line)
+        return False
+
+    if info:
+        logger.info("Channel %s appears live; starting yt-dlp recorder", channel)
+        return True
+
+    logger.info("Probe returned no media for channel %s; treating as offline", channel)
+    return False
+
+
 def install_signal_handlers(evt: threading.Event | None = None) -> None:
     """Register SIGTERM/SIGINT handlers that set the target stop event."""
     target = evt if evt is not None else stop_event
@@ -375,7 +475,7 @@ def run_watcher(config: WatcherConfig, stop_evt: threading.Event | None = None) 
     logger.info(
         "Starting watcher: channel=%s download_dir=%s poll_interval=%ds "
         "segment_gap=%ds max_duration=%ds graceful_timeout=%ds until_date=%s "
-        "scan_on_download=%s stash_url=%s",
+        "scan_on_download=%s warm_probe=%s startup_jitter=%ds stash_url=%s",
         config.channel,
         config.download_dir,
         config.poll_interval_seconds,
@@ -384,10 +484,12 @@ def run_watcher(config: WatcherConfig, stop_evt: threading.Event | None = None) 
         config.graceful_stop_timeout_seconds,
         config.until_date or "<none>",
         config.scan_on_download,
+        config.warm_probe_enabled,
+        config.startup_jitter_max_seconds,
         config.stash_url or "<unset>",
     )
 
-    # Step A: Always run startup crash recovery BEFORE checking UNTIL_DATE.
+    # Step A: Always run startup crash recovery BEFORE checking UNTIL_DATE, jitter, or importing yt_dlp.
     recovered = cleanup_and_rename_parts(config.channel, config.download_dir)
     if recovered:
         logger.info("Startup recovery finalized files: %s", ", ".join(recovered))
@@ -397,6 +499,25 @@ def run_watcher(config: WatcherConfig, stop_evt: threading.Event | None = None) 
             scan_enabled=config.scan_on_download,
             warn_state=warn_state,
         )
+
+    if is_past_until_date(config.until_date):
+        logger.info(
+            "Channel %s until date (%s) has passed. Entering idle state.",
+            config.channel,
+            config.until_date,
+        )
+        evt.wait()
+        logger.info("Watcher exiting cleanly for channel %s", config.channel)
+        return 0
+
+    if config.startup_jitter_max_seconds > 0 and not evt.is_set():
+        jitter = random.uniform(0, config.startup_jitter_max_seconds)
+        logger.info("Delaying initial poll by %.1fs to stagger cluster load", jitter)
+        evt.wait(jitter)
+
+    yt_dlp_mod = None
+    if config.warm_probe_enabled and not evt.is_set():
+        yt_dlp_mod = load_yt_dlp_module()
 
     output_template = os.path.join(config.download_dir, "%(title)s - [%(id)s].%(ext)s")
 
@@ -410,6 +531,15 @@ def run_watcher(config: WatcherConfig, stop_evt: threading.Event | None = None) 
             )
             evt.wait()
             break
+
+        if yt_dlp_mod is not None:
+            is_live = probe_channel_live(yt_dlp_mod, config.video_url, config.channel)
+            if evt.is_set():
+                break
+            if not is_live:
+                if config.poll_interval_seconds > 0:
+                    evt.wait(config.poll_interval_seconds)
+                continue
 
         before = snapshot_channel_files(config.channel, config.download_dir)
         start_time = time.monotonic()
