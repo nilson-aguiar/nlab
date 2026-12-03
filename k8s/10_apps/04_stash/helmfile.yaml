@@ -30,7 +30,7 @@ releases:
   - name: stash-downloader
     namespace: stash
     chart: ./charts/ytdlp  # Path to your local chart
-    version: 0.1.0
+    version: 0.2.0
     values:
       - cronjob.values.yaml  # Default values from chart
     secrets:

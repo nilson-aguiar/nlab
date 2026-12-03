@@ -7,7 +7,8 @@ persistence:
   subPath: media
 
 configs:
-  schedule: "*/1 * * * *"
-  activeDeadlineSeconds: 1800
+  pollIntervalSeconds: 60
+  segmentGapSeconds: 2
+  maxDurationSeconds: 1800
+  gracefulStopTimeoutSeconds: 240
   terminationGracePeriodSeconds: 300
-
