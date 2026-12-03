@@ -19,11 +19,12 @@
 {{- $safeName := regexReplaceAll "[^a-z0-9-]" (lower (regexReplaceAll "_" $channel "-")) "-" | trimAll "-" }}
 {{- $expired := false }}
 {{- if $until }}
-  {{- $today := now | date "2006-01-02" }}
+  {{- $today := dateInZone "2006-01-02" now "Europe/Amsterdam" }}
   {{- if gt $today $until }}
     {{- $expired = true }}
   {{- end }}
 {{- end }}
+{{- if not $expired }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -35,7 +36,7 @@ metadata:
     app.kubernetes.io/component: watcher
     ytdlp.nlab/channel: {{ $safeName | quote }}
 spec:
-  replicas: {{ if $expired }}0{{ else }}1{{ end }}
+  replicas: 1
   revisionHistoryLimit: 2
   strategy:
     type: Recreate
@@ -136,4 +137,5 @@ spec:
           emptyDir:
             medium: Memory
             sizeLimit: 64Mi
+{{- end }}
 {{- end }}
