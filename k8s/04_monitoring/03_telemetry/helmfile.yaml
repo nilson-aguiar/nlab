@@ -19,7 +19,7 @@ releases:
   - name: opentelemetry-collector
     namespace: monitoring
     chart: open-telemetry/opentelemetry-collector
-    version: 0.184.1
+    version: 0.184.3
     secrets:
       - ./secrets/otlp.values.secret.yaml
     values:
