@@ -3,9 +3,18 @@
 - **Priority**: High
 - **Category**: Control Plane Reliability / NixOS
 - **Type**: NixOS Rebuild (via GitOps PR)
-- **Status**: Todo
+- **Status**: Done (2026-12-04)
 - **Related Files**:
   - [nixos/configuration.nix](../nixos/configuration.nix)
+
+## Resolution (2026-12-04)
+
+- Updated `kubeVipManifest` in [nixos/configuration.nix](../nixos/configuration.nix#L8-L80) (merged to `main` in `fd4dee9`):
+  - Upgraded `ghcr.io/kube-vip/kube-vip` from `v1.1.2` to `v1.3.2` (fixing the `RemoveIPVSLB` nil-channel panic on leadership loss).
+  - Relaxed leader-election timers (`vip_leaseduration: "15"`, `vip_renewdeadline: "10"`, `vip_retryperiod: "2"`).
+  - Added `priorityClassName: system-node-critical` (`Priority: 2000001000`) and `Burstable` resource requests/limits (`requests: 25m/32Mi`, `limits: 128Mi`).
+  - Cleaned up env vars (`vip_subnet: "32"`, `vip_nodename` via Downward API) and added `drop: [ALL]` to `securityContext.capabilities`.
+- Rolled out via `nixos-rebuild switch` across `homelab-0`, `homelab-1`, and `homelab-2` and verified live: all 3 `kube-vip-homelab-*` pods are `1/1 Running` (`0` restarts) on `v1.3.2` with `plndr-cp-lock` actively renewing (`leaseDurationSeconds: 15`, `holderIdentity: homelab-0`).
 
 ## Problem & Observed Evidence
 
