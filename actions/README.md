@@ -24,6 +24,7 @@ Each file is designed to be worked on independently as a GitOps PR (feature bran
 | - [ ] | 12 | [Fix Resource Requests, Node Skew, Strategies & Plex](./12-resource-requests-scheduling-and-app-fixes.md) | Medium | GitOps PR | Add requests/limits to 40+ `BestEffort` pods, rebalance `homelab-2` (56 pods vs 27 on `homelab-1`), switch `tinfoil-hat-qbittorrent` to `Recreate`, fix Plex probes/`PLEX_NO_AUTH_NETWORKS`/initContainer. |
 | - [ ] | 13 | [Harden Security & Pin Mutable Image Tags](./13-security-hardening-and-pin-images.md) | Low | GitOps PR + NixOS | Pin `:latest`/`:stable` tags (`vaultwarden`, `argo-cd-helmfile`, `busybox`), enable NixOS firewall carefully, restrict kubeconfig mode (`0600`), harden SSH, review Postgres LAN exposure. |
 | - [ ] | 14 | [Clean Up Orphaned Resources & Stale Namespaces](./14-cleanup-orphaned-resources-and-namespaces.md) | Low | Maintenance + GitOps PR | Remove duplicate `default/postgres` Service/VMPodScrape, released `postgres-3` (`30Gi`) & `emulatorjs` (`2Gi`) PVs, stale Longhorn BackupVolumes, `influxdb` (`32Gi`), 7 empty/stale namespaces, and duplicate Ingresses. |
+| - [ ] | 15 | [Migrate Traefik IngressRoutes to `spec.ingressClassName` & Configure `safeNaming`](./15-traefik-ingressclassname-and-safenaming.md) | Low | GitOps PR | Replace deprecated `kubernetes.io/ingress.class` annotation on all 38 `IngressRoute`s (39 files) with `spec.ingressClassName` and explicitly set `providers.kubernetesCRD.safeNaming` in Traefik values. |
 
 ---
 
@@ -48,3 +49,4 @@ Each file is designed to be worked on independently as a GitOps PR (feature bran
    - [12-resource-requests-scheduling-and-app-fixes.md](./12-resource-requests-scheduling-and-app-fixes.md)
    - [13-security-hardening-and-pin-images.md](./13-security-hardening-and-pin-images.md)
    - [14-cleanup-orphaned-resources-and-namespaces.md](./14-cleanup-orphaned-resources-and-namespaces.md)
+   - [15-traefik-ingressclassname-and-safenaming.md](./15-traefik-ingressclassname-and-safenaming.md)
