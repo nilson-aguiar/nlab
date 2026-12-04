@@ -15,7 +15,7 @@ Each file is designed to be worked on independently as a GitOps PR (feature bran
 | - [ ] | 03 | [Enable PostgreSQL Backups & Fix Longhorn SystemBackups](./03-enable-postgresql-backups.md) | Critical | GitOps PR | Configure CNPG `ScheduledBackup` (`VolumeSnapshot` or Barman WAL/S3) for all 12 DBs, remove nonexistent `postgres-replica-storage` selector, stagger `system-backup-monthly`. |
 | - [x] | 04 | [Refactor 5x Per-Minute `stash` CronJobs & Secretize Token](./04-refactor-stash-cronjobs.md) | Critical | GitOps PR | **Done (2026-12-04):** Replaced per-minute `CronJob`s with per-channel `Deployment`s (warm in-process `yt_dlp` probe, `.part` recovery, Stash scan trigger, `0m` idle CPU across 3 nodes) and secretized `TOKEN` via `Secret`. |
 | - [x] | 05 | [Stabilize `kube-vip` Control-Plane Static Pods](./05-stabilize-kube-vip.md) | High | NixOS Rebuild | **Done (2026-12-04):** Upgraded to `v1.3.2`, relaxed lease timers (`15/10/2`), added `system-node-critical` priority & `Burstable` requests/limits, and rolled out across all 3 nodes (`0` restarts). |
-| - [ ] | 06 | [Fix Active OOMKill Loop in `vmsingle` (`jellyfin` Removed)](./06-fix-oomkills-vmsingle-jellyfin.md) | High | GitOps PR | Raise `vmsingle` limit (`1536Mi` -> `2.5Gi–3Gi`, 24 OOMKills). (`jellyfin` deleted on 2026-12-03.) |
+| - [x] | 06 | [Fix Active OOMKill Loop in `vmsingle` (`jellyfin` Removed)](./06-fix-oomkills-vmsingle-jellyfin.md) | High | GitOps PR | **Done (2026-12-04):** Right-sized `vmsingle` (`1536Mi`/`2560Mi`), added `grafana.startupProbe` & `sidecar.resources` (verified `vm-grafana` restarts were API `504`s/cold boot, not OOM), removed `BestEffort` on VM operator/KSM/node-exporter, and raised `open-observe` to `512Mi`/`1536Mi`. |
 | - [ ] | 07 | [Improve Cluster & LAN DNS High Availability](./07-improve-dns-high-availability.md) | High | GitOps PR + k3s | Scale `coredns` (`1/1`) to 2–3 replicas, prevent CoreDNS->Pi-hole circular lookup loops, add requests/limits and redundancy to `pihole` (`1/1` BestEffort). |
 | - [ ] | 08 | [Enable Alertmanager Notifications & Metrics Coverage](./08-enable-alerting-and-metrics-coverage.md) | High | GitOps PR + NixOS | Add `VMAlertmanagerConfig` receivers, expose k3s `etcd`/`scheduler`/`controller-manager`/`proxy` metrics, enable Longhorn & ArgoCD ServiceMonitors, fix `issuerName`. |
 | - [ ] | 09 | [Disable MetalLB FRR Stack & Fix IP Pool Range](./09-metallb-disable-frr-and-fix-ip-pool.md) | Medium | GitOps PR | Disable unused FRR (removes 16 containers across 3 nodes), change `192.168.1.192/26` to `192.168.1.192-192.168.1.250` so `.255` LAN broadcast isn't in pool, enable `avoidBuggyIPs`. |
@@ -37,7 +37,7 @@ Each file is designed to be worked on independently as a GitOps PR (feature bran
    - [01-ssd-endurance-and-btrfs-write-amplification.md](./01-ssd-endurance-and-btrfs-write-amplification.md) (evict & replace failing `homelab-1` `/dev/sda`, reclaim NVMe space, plan NVMe swaps)
 
 2. **Quick GitOps PR #1 (Stability & Observability)**:
-   - [06-fix-oomkills-vmsingle-jellyfin.md](./06-fix-oomkills-vmsingle-jellyfin.md) (`vmsingle`)
+   - ~~[06-fix-oomkills-vmsingle-jellyfin.md](./06-fix-oomkills-vmsingle-jellyfin.md)~~ *(Done — 2026-12-04)*
    - ~~[05-stabilize-kube-vip.md](./05-stabilize-kube-vip.md)~~ *(Done — 2026-12-04)*
    - [08-enable-alerting-and-metrics-coverage.md](./08-enable-alerting-and-metrics-coverage.md)
    - [09-metallb-disable-frr-and-fix-ip-pool.md](./09-metallb-disable-frr-and-fix-ip-pool.md)

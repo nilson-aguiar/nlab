@@ -3,10 +3,19 @@
 - **Priority**: High
 - **Category**: Workload Stability / Observability
 - **Type**: GitOps PR
-- **Status**: Todo
+- **Status**: Done (2026-12-04)
 - **Related Files**:
   - [k8s/04_monitoring/01_victoriametrics/values.yaml](../k8s/04_monitoring/01_victoriametrics/values.yaml)
+  - [k8s/04_monitoring/03_telemetry/values/openobserve.values.yaml](../k8s/04_monitoring/03_telemetry/values/openobserve.values.yaml)
   - [04-refactor-stash-cronjobs.md](./04-refactor-stash-cronjobs.md)
+
+## Resolution (2026-12-04)
+
+- **`vmsingle` stabilized & right-sized**: OOMKills stopped after the `2Gi` memory limit bump in `1309d55` and the `stash` CronJob replacement (`0` restarts over 26h, `1195Mi` live on `homelab-2`). Updated [k8s/04_monitoring/01_victoriametrics/values.yaml](../k8s/04_monitoring/01_victoriametrics/values.yaml) to `1536Mi` request / `2560Mi` limit, keeping VictoriaMetrics' default `-memory.allowedPercent=60` (instead of raising to `70`) to preserve OS page-cache headroom.
+- **`vm-grafana` root cause verified (not OOMKilled)**: Live pod inspection showed `grafana` (`533Mi` / `1536Mi`) had only `1` `SIGTERM` (`Exit Code 143`) during cold plugin registration ~2m37s after startup on `2026-11-24`, while the other `15` restarts were `grafana-sc-dashboard` (`8`) and `grafana-sc-datasources` (`7`) exiting with code `1` on Kubernetes API `504 Gateway Timeout` during the `2026-11-30` control-plane blip. Added `grafana.startupProbe` (`failureThreshold: 30`, `periodSeconds: 10`) and `grafana.sidecar.resources` (`10m`/`64Mi` request, `256Mi` limit).
+- **Removed `BestEffort` QoS in `monitoring`**: Added baseline requests/limits for `victoria-metrics-operator` (`25m`/`96Mi` req, `256Mi` lim), `kube-state-metrics` (`10m`/`64Mi` req, `256Mi` lim), and `prometheus-node-exporter` (`10m`/`32Mi` req, `128Mi` lim).
+- **Right-sized `open-observe`**: Raised memory in [k8s/04_monitoring/03_telemetry/values/openobserve.values.yaml](../k8s/04_monitoring/03_telemetry/values/openobserve.values.yaml) from `256Mi`/`1024Mi` to `512Mi` request / `1536Mi` limit (observed at `654Mi` live on `homelab-0`).
+- **Verification**: Rendered both releases via `helmfile template` and confirmed all updated resource requests/limits and `grafana.startupProbe` appear on the generated workloads.
 
 ## Problem & Observed Evidence
 
