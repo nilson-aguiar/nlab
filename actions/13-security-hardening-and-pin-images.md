@@ -17,7 +17,7 @@
    - `vaultwarden`: `vaultwarden/server:latest` ([vaultwarden.values.yaml](../k8s/10_apps/09_vaultwarden/values/vaultwarden.values.yaml#L28-L29)) — your password manager runs an unpinned rolling tag!
    - `argocd-repo-server`: `travisghansen/argo-cd-helmfile:latest` ([argocd.values.yaml](../k8s/05_cluster-features/05_argo-cd/values/argocd.values.yaml#L762))
    - `tdarr` initContainers: `busybox:latest` ([tdarr.values.yaml](../k8s/10_apps/02_media-flix/values/tdarr.values.yaml#L20-L31))
-   - `stash-downloader-stash-update`: `busybox:stable`
+   - ~~`stash-downloader-stash-update`: `busybox:stable`~~ *(pinned to `busybox:1.38` in [04-refactor-stash-cronjobs.md](./04-refactor-stash-cronjobs.md))*
 2. **NixOS Host Security & k3s Flag Hygiene ([nixos/configuration.nix](../nixos/configuration.nix))**:
    - Line 283: `networking.firewall.enable = false;` completely disables host firewalls on all 3 nodes.
    - Line 181: `--write-kubeconfig-mode "0644"` leaves `/etc/rancher/k3s/k3s.yaml` (which embeds cluster-admin client certs) world-readable to any local user/process on the hosts.

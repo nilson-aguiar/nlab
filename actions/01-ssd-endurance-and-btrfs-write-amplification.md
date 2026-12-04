@@ -57,7 +57,7 @@ sudo k3s crictl images
 - If unused container images or old etcd snapshots accumulate under `/var/lib/rancher/k3s/server/db/snapshots`, prune old snapshots safely (keeping recent ones) and verify k3s image GC thresholds.
 
 ### Phase 3: Budget & Plan High-Endurance NVMe Replacements + Filesystem Tuning
-1. **Cut write churn in software first**: Complete [04-refactor-stash-cronjobs.md](./04-refactor-stash-cronjobs.md) so the cluster stops creating 14,400 containers/day.
+1. **Cut write churn in software first**: ~~Complete [04-refactor-stash-cronjobs.md](./04-refactor-stash-cronjobs.md)~~ *(Done — 2026-12-04)* so the cluster stops creating 14,400 containers/day.
 2. **Replace NVMe drives sequentially (`homelab-2` -> `homelab-0` -> `homelab-1`)**:
    - Prefer **TLC NVMe with high TBW (600–1200+ TBW)** or used enterprise U.2/M.2 SSDs with power-loss protection (PLP) rather than QLC consumer drives (`CT500P3PSSD8`).
    - Also address the `28–40` NVMe and `523` SATA unsafe shutdowns (consider a UPS / NUT integration if power interruptions occur).
@@ -81,4 +81,4 @@ sudo k3s crictl images
 
 - **Data loss risk**: Never pull `/dev/sda` on `homelab-1` without evicting its Longhorn replicas first, and never drain a node while `argocd-redis` PDB blocks eviction ([11-argocd-drift-pdb-and-dex-cleanup.md](./11-argocd-drift-pdb-and-dex-cleanup.md)) or without checking single-replica DNS/PostgreSQL quorum.
 - **CoW caveat**: Setting `nodatacow` or `chattr +C` on Btrfs only applies to *newly created* files/subvolumes; existing Longhorn replica files keep CoW unless recreated/copied into a `+C` directory.
-- **Dependency**: Fix [04-refactor-stash-cronjobs.md](./04-refactor-stash-cronjobs.md) before installing new NVMe drives so you don't burn endurance on the replacements.
+- **Dependency**: ~~Fix [04-refactor-stash-cronjobs.md](./04-refactor-stash-cronjobs.md)~~ *(Done — 2026-12-04)* before installing new NVMe drives so you don't burn endurance on the replacements.

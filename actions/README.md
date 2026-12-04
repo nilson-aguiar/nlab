@@ -13,7 +13,7 @@ Each file is designed to be worked on independently as a GitOps PR (feature bran
 | - [ ] | 01 | [Replace Pre-Fail SSDs & Reduce Btrfs Write Amplification](./01-ssd-endurance-and-btrfs-write-amplification.md) | Critical | Hardware + NixOS | Replace failing `homelab-1` `/dev/sda` (`whenFailed: now`), audit ~200 GB NVMe usage, plan TLC NVMe upgrades (current QLC NVMes at 196–221% wear), disable Btrfs CoW on storage paths. |
 | - [x] | 02 | [Rebuild Diverged `postgres-3` Replica](./02-rebuild-postgres-3-replica.md) | Critical | Live Maintenance | **Done (2026-12-03):** `postgres-3` rebuilt onto new PVC (`pvc-5b562eb1...`) and streaming on Timeline 7; old `30Gi` Released PV tracked in Action `14`. |
 | - [ ] | 03 | [Enable PostgreSQL Backups & Fix Longhorn SystemBackups](./03-enable-postgresql-backups.md) | Critical | GitOps PR | Configure CNPG `ScheduledBackup` (`VolumeSnapshot` or Barman WAL/S3) for all 12 DBs, remove nonexistent `postgres-replica-storage` selector, stagger `system-backup-monthly`. |
-| - [ ] | 04 | [Refactor 5x Per-Minute `stash` CronJobs & Secretize Token](./04-refactor-stash-cronjobs.md) | Critical | GitOps PR | Replace 7,200 Pods/day (`*/1 * * * *`) with a single polling Deployment (or `*/10`–`*/15`), cutting etcd/SSD wear & VictoriaMetrics cardinality; move plaintext `TOKEN` to SOPS Secret. |
+| - [x] | 04 | [Refactor 5x Per-Minute `stash` CronJobs & Secretize Token](./04-refactor-stash-cronjobs.md) | Critical | GitOps PR | **Done (2026-12-04):** Replaced per-minute `CronJob`s with per-channel `Deployment`s (warm in-process `yt_dlp` probe, `.part` recovery, Stash scan trigger, `0m` idle CPU across 3 nodes) and secretized `TOKEN` via `Secret`. |
 | - [x] | 05 | [Stabilize `kube-vip` Control-Plane Static Pods](./05-stabilize-kube-vip.md) | High | NixOS Rebuild | **Done (2026-12-04):** Upgraded to `v1.3.2`, relaxed lease timers (`15/10/2`), added `system-node-critical` priority & `Burstable` requests/limits, and rolled out across all 3 nodes (`0` restarts). |
 | - [ ] | 06 | [Fix Active OOMKill Loop in `vmsingle` (`jellyfin` Removed)](./06-fix-oomkills-vmsingle-jellyfin.md) | High | GitOps PR | Raise `vmsingle` limit (`1536Mi` -> `2.5Gi–3Gi`, 24 OOMKills). (`jellyfin` deleted on 2026-12-03.) |
 | - [ ] | 07 | [Improve Cluster & LAN DNS High Availability](./07-improve-dns-high-availability.md) | High | GitOps PR + k3s | Scale `coredns` (`1/1`) to 2–3 replicas, prevent CoreDNS->Pi-hole circular lookup loops, add requests/limits and redundancy to `pihole` (`1/1` BestEffort). |
@@ -32,7 +32,7 @@ Each file is designed to be worked on independently as a GitOps PR (feature bran
 1. **Immediate (Data & Hardware Safety)**:
    - ~~[02-rebuild-postgres-3-replica.md](./02-rebuild-postgres-3-replica.md)~~ *(Done — 2026-12-03)*
    - [03-enable-postgresql-backups.md](./03-enable-postgresql-backups.md) (protect all 12 DBs before hardware swaps)
-   - [04-refactor-stash-cronjobs.md](./04-refactor-stash-cronjobs.md) (halt 14,400 containers/day SSD & VictoriaMetrics churn immediately)
+   - ~~[04-refactor-stash-cronjobs.md](./04-refactor-stash-cronjobs.md)~~ *(Done — 2026-12-04)*
    - [01-ssd-endurance-and-btrfs-write-amplification.md](./01-ssd-endurance-and-btrfs-write-amplification.md) (evict & replace failing `homelab-1` `/dev/sda`, reclaim NVMe space, plan NVMe swaps)
 
 2. **Quick GitOps PR #1 (Stability & Observability)**:

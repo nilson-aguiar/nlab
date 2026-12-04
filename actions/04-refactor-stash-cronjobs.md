@@ -3,13 +3,22 @@
 - **Priority**: Critical
 - **Category**: Workload Efficiency / Storage Endurance / Security
 - **Type**: GitOps PR
-- **Status**: Todo
+- **Status**: Done (2026-12-04)
 - **Related Files**:
   - [k8s/10_apps/04_stash/cronjob.values.yaml](../k8s/10_apps/04_stash/cronjob.values.yaml)
   - [k8s/10_apps/04_stash/helmfile.yaml](../k8s/10_apps/04_stash/helmfile.yaml)
   - [k8s/10_apps/04_stash/charts/ytdlp/](../k8s/10_apps/04_stash/charts/ytdlp/)
+  - [k8s/10_apps/04_stash/charts/ytdlp/files/watcher.py](../k8s/10_apps/04_stash/charts/ytdlp/files/watcher.py)
   - [01-ssd-endurance-and-btrfs-write-amplification.md](./01-ssd-endurance-and-btrfs-write-amplification.md)
   - [06-fix-oomkills-vmsingle-jellyfin.md](./06-fix-oomkills-vmsingle-jellyfin.md)
+
+## Resolution (2026-12-04)
+
+- Replaced the per-minute `ytdlp` `CronJob`s with per-channel `Deployment`s (`replicas: 1`, `strategy: Recreate`, soft `topologySpreadConstraints` across `homelab-0`/`1`/`2`), omitting expired `until` channels (`Europe/Amsterdam`).
+- Added [watcher.py](../k8s/10_apps/04_stash/charts/ytdlp/files/watcher.py) with warm in-process `yt_dlp` availability probing, `PYTHONPYCACHEPREFIX=/tmp/pycache` in RAM `emptyDir`, `45s` startup jitter, crash-safe `.part` recovery, `MAX_DURATION_SECONDS` (`1800s`) `SIGINT` segmenting, and immediate Stash `MetadataScan` triggers on finalized recordings.
+- Moved `TOKEN` / `STASH_TOKEN` into `Secret/stash-downloader-stash-token` (`secretKeyRef`), pinned `stash-downloader-stash-update` to `busybox:1.38`, and added resource requests/limits and `ttlSecondsAfterFinished: 3600`.
+- **Live verification (2026-12-04)**: `kubectl get deploy,pods -n stash -o wide` and `kubectl top pods -n stash` confirm 6 per-channel `Deployment`s running evenly across all 3 nodes (`0m` CPU, `57–64Mi` RAM each, `0` restarts over 20–23h), and `cronjob.batch/stash-downloader-stash-update` references `secretKeyRef` (`stash-downloader-stash-token`).
+- **Remaining follow-up**: Confirm the Stash API key in `k8s/10_apps/04_stash/secrets/cronjob.values.secret.yaml` has been rotated in the Stash UI (since the old token was previously deployed in plaintext).
 
 ## Problem & Observed Evidence
 
