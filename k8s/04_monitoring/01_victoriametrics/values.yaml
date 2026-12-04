@@ -22,9 +22,9 @@ vmsingle:
     resources:
       requests:
         cpu: "250m"
-        memory: "512Mi"
+        memory: "1536Mi"
       limits:
-        memory: "2Gi"
+        memory: "2560Mi"
 
 # --- Scrapers Configuration ---
 kubelet:
@@ -158,6 +158,12 @@ grafana:
     size: 5Gi
 
   sidecar:
+    resources:
+      requests:
+        cpu: "10m"
+        memory: "64Mi"
+      limits:
+        memory: "256Mi"
     dashboards:
       enabled: true
       label: grafana_dashboard
@@ -168,6 +174,15 @@ grafana:
         # (duplicate UID) kept a read-only flag that only a re-provision clears.
         name: sidecar
         allowUiUpdates: true
+
+  startupProbe:
+    httpGet:
+      path: /api/health
+      port: 3000
+    initialDelaySeconds: 10
+    timeoutSeconds: 5
+    periodSeconds: 10
+    failureThreshold: 30
 
   readinessProbe:
     httpGet:
@@ -204,8 +219,30 @@ vmagent:
 #  namespace: monitoring
 
 victoria-metrics-operator:
+  resources:
+    requests:
+      cpu: "25m"
+      memory: "96Mi"
+    limits:
+      memory: "256Mi"
   admissionWebhooks:
     certManager:
       enabled: true
       issuerName: letsencrypt-stg
       issuerKind: ClusterIssuer
+
+kube-state-metrics:
+  resources:
+    requests:
+      cpu: "10m"
+      memory: "64Mi"
+    limits:
+      memory: "256Mi"
+
+prometheus-node-exporter:
+  resources:
+    requests:
+      cpu: "10m"
+      memory: "32Mi"
+    limits:
+      memory: "128Mi"
