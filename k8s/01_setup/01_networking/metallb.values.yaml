@@ -1,0 +1,7 @@
+# Disable unused FRR BGP stacks; this cluster uses native L2Advertisement + memberlist only.
+frrk8s:
+  enabled: false
+
+speaker:
+  frr:
+    enabled: false

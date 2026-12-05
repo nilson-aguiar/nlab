@@ -12,6 +12,8 @@ releases:
     chart: metallb/metallb
     namespace: metallb-system
     version: 0.16.2
+    values:
+      - ./metallb.values.yaml
   - name: metallb-configs
     namespace: metallb-system
     chart: raw/raw
