@@ -13,7 +13,6 @@ certificate:
       - traefik-system
       - longhorn-system
       - pihole-system
-      - influxdb
       - home-assistant
       - media-flix
       - tinfoil-hat
