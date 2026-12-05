@@ -83,7 +83,7 @@ virtualHost: pi.hole
 
 # -- Configuration for the Ingress
 ingress:
-  enabled: true
+  enabled: false
   hosts:
     - "pihole.home"
   # -- Specify an ingressClassName

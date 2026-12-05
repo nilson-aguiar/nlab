@@ -260,7 +260,7 @@ defaultLocale: en
 gracefulShutdownTimeout: 30
 
 ingress:
-  enabled: true
+  enabled: false
   className: "traefik-external"
   annotations:
     # Use the default-headers middleware for security headers
