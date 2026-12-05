@@ -3,11 +3,22 @@
 - **Priority**: Medium
 - **Category**: Networking
 - **Type**: GitOps PR
-- **Status**: Todo
+- **Status**: In Progress (PR ready — pending merge and manual ArgoCD sync of networking)
 - **Related Files**:
   - [k8s/01_setup/01_networking/helmfile.yaml](../k8s/01_setup/01_networking/helmfile.yaml)
+  - [k8s/01_setup/01_networking/metallb.values.yaml](../k8s/01_setup/01_networking/metallb.values.yaml)
   - [k8s/01_setup/01_networking/metallb-configs.values.yaml](../k8s/01_setup/01_networking/metallb-configs.values.yaml)
   - [11-argocd-drift-pdb-and-dex-cleanup.md](./11-argocd-drift-pdb-and-dex-cleanup.md)
+
+## Implementation & Post-Merge Rollout
+
+- **Verified chart schema (`metallb/metallb:0.16.2`)**: Confirmed via `helm show values`, `helm template`, and `helmfile template` that setting `frrk8s.enabled: false` and `speaker.frr.enabled: false` in [metallb.values.yaml](../k8s/01_setup/01_networking/metallb.values.yaml) removes `DaemonSet/metallb-frr-k8s`, `Deployment/metallb-frr-k8s-statuscleaner`, `Service/frr-k8s-webhook-service`, `ValidatingWebhookConfiguration/frr-k8s-validating-webhook-configuration`, FRR RBAC/Secret/ConfigMap, and `METALLB_BGP_TYPE=frr-k8s` while keeping native `metallb-speaker` (L2 + memberlist) and `metallb-controller` intact.
+- **Updated `IPAddressPool/pool` in [metallb-configs.values.yaml](../k8s/01_setup/01_networking/metallb-configs.values.yaml)**: Split `addresses` to `192.168.1.192-192.168.1.229` and `192.168.1.240-192.168.1.250` with `avoidBuggyIPs: true`. This excludes the `.255` LAN broadcast address and carves out `.230–.239` (actively occupied by static Multus Home Assistant pods `.230`–`.233` on `lan-bridge`) while preserving all active `LoadBalancer` IPs (`.192`, `.193`, `.200`, `.205`, `.240`, `.249`, `.250`).
+- **Pre-sync cluster check**: Confirmed `Application/networking` is already `Synced` and `Healthy` at `7e66de8`, and the 3 `FRRNodeState` objects (`homelab-0`, `homelab-1`, `homelab-2`) have empty default configs and no finalizers.
+- **Post-merge rollout**:
+  1. Merge this PR into `main`.
+  2. In ArgoCD UI, inspect the diff for `Application/networking` and click **Sync** with **Prune** enabled (do not run `helmfile apply`).
+  3. Run the verification commands below, then mark Action 09 as Done in this file and [actions/README.md](./README.md).
 
 ## Problem & Observed Evidence
 

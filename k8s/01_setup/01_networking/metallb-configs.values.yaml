@@ -18,14 +18,18 @@ resources:
       # TODO: update it to ipv6 
       # CIDR calc, sample with range between 128-191
       #  https://jodies.de/ipcalc?host=192.168.0.129&mask1=26
-      # So I can configura my DHCP to allow:
+      # So I can configure my DHCP to allow:
       #  - Wireless devices            -> 192.168.1.5   - 192.168.1.99
       #  - Manually configured devices -> 192.168.1.100 - 192.168.1.127
-      #  - Multus pods                 -> 192.168.1.128 - 192.168.1.191  /26
-      #  - Metal LB services           -> 192.168.1.192 - 192.168.1.255  /26
+      #  - Multus pods (whereabouts)   -> 192.168.1.128 - 192.168.1.191
+      #  - MetalLB services            -> 192.168.1.192 - 192.168.1.229, 192.168.1.240 - 192.168.1.250
+      #  - Home Assistant Multus IPs   -> 192.168.1.230 - 192.168.1.239 (excluded from MetalLB)
+      #  - Reserved / LAN broadcast    -> 192.168.1.251 - 192.168.1.255 (excluded from MetalLB)
       addresses:
-        - 192.168.1.192/26
+        - 192.168.1.192-192.168.1.229
+        - 192.168.1.240-192.168.1.250
       autoAssign: true
+      avoidBuggyIPs: true
   - apiVersion: metallb.io/v1beta1
     kind: L2Advertisement
     metadata:
