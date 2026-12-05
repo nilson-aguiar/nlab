@@ -3,11 +3,28 @@
 - **Priority**: Low
 - **Category**: Cluster Hygiene / Cost & Clutter Reduction
 - **Type**: Live Maintenance + GitOps PR
-- **Status**: Todo
+- **Status**: Done (2026-12-05)
 - **Related Files**:
   - [k8s/03_ingress-dns/03_pihole-dns/values/pihole.values.yaml](../k8s/03_ingress-dns/03_pihole-dns/values/pihole.values.yaml)
   - [k8s/10_apps/06_n8n/values/n8n.values.yaml](../k8s/10_apps/06_n8n/values/n8n.values.yaml)
   - [k8s/10_apps/06_n8n/helmfile.yaml](../k8s/10_apps/06_n8n/helmfile.yaml)
+  - [k8s/01_setup/03_cert-manager/values/certificate-pro.values.yaml](../k8s/01_setup/03_cert-manager/values/certificate-pro.values.yaml)
+  - [k8s/01_setup/03_cert-manager/values/certificate-pro-external.values.yaml](../k8s/01_setup/03_cert-manager/values/certificate-pro-external.values.yaml)
+
+## Resolution (2026-12-05)
+
+- **Part A (GitOps PR)**:
+  - Set `ingress.enabled: false` in [k8s/03_ingress-dns/03_pihole-dns/values/pihole.values.yaml](../k8s/03_ingress-dns/03_pihole-dns/values/pihole.values.yaml#L85-L86) and [k8s/10_apps/06_n8n/values/n8n.values.yaml](../k8s/10_apps/06_n8n/values/n8n.values.yaml#L262-L263) while keeping `pihole-ingress-route` and `n8n` Traefik `IngressRoute`s intact.
+  - Removed the stale `influxdb` entry from `certificate.reflector` namespace lists in [k8s/01_setup/03_cert-manager/values/certificate-pro.values.yaml](../k8s/01_setup/03_cert-manager/values/certificate-pro.values.yaml) and [k8s/01_setup/03_cert-manager/values/certificate-pro-external.values.yaml](../k8s/01_setup/03_cert-manager/values/certificate-pro-external.values.yaml).
+- **Part B (Live Cluster Cleanup)**:
+  - Deleted `default/service/postgres` (released MetalLB IP `192.168.1.194`), `default/vmpodscrape/postgres`, `kube-system/service/kube-prometheus-stack-kubelet`, and `kube-system/ippool.whereabouts.cni.cncf.io/192.168.1.128-26`.
+  - Confirmed `postgres-3`'s former `30Gi` PV/Longhorn volume (`pvc-66601c55-92b6-40dd-becd-92128ebfdc74`) had already been removed and the `postgres` CNPG cluster is `3/3` healthy (`postgres-3` bound to `pvc-5b562eb1-a183-4298-bf2c-f3df79ee82fd`).
+  - Deleted Released `gaming/emulatorjs` PV (`pvc-6c6636fa-a81b-4d83-ae14-5f7ab7711d46`) and its detached Longhorn volume in `longhorn-system`.
+  - Deleted all 8 empty/stale namespaces: `ai`, `grafana-system`, `kube-vip-system`, `nfd-system`, `obsidian`, `nginx-system`, `manga` (unused `komga-media` PV separate from active `reader/komga-media`), and `influxdb` (unused `0/0` deployment and 3 PVCs totaling `32Gi`).
+- **Verification & Follow-ups**:
+  - Verified live via `kubectl`: all 8 deleted namespaces are absent, `default` has only `service/kubernetes`, `kubectl get pv | grep -v Bound` returns no non-Bound PVs, `volumes.longhorn.io/pvc-6c6636fa-a81b-4d83-ae14-5f7ab7711d46` and `kube-prometheus-stack-kubelet` return `NotFound`, `192.168.1.128-26` is gone from Whereabouts IPPools, and `pihole-ingress-route`, `n8n` `IngressRoute`, `postgres` (`3/3`), `reader/komga`, and `gaming/romm` are healthy.
+  - Legacy `pihole-system/ingress/pihole` and `n8n/ingress/n8n` will be pruned once this PR merges and ArgoCD syncs (`pihole-dns` sync is tracked in [11-argocd-drift-pdb-and-dex-cleanup.md](./11-argocd-drift-pdb-and-dex-cleanup.md)).
+  - Stale Longhorn `BackupVolume`s in `longhorn-system` remain available for optional pruning in the Longhorn UI (`Backup` tab).
 
 ## Problem & Observed Evidence
 
