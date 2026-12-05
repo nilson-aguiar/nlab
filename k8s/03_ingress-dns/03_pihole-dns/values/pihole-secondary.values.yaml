@@ -1,0 +1,105 @@
+---
+DNS1: 192.168.1.1
+DNS2: ""
+
+replicaCount: 1
+strategyType: Recreate
+
+dualStack:
+  enabled: false
+
+dnsHostPort:
+  enabled: false
+  port: 53
+
+serviceDns:
+  annotations:
+    metallb.io/loadBalancerIPs: 192.168.1.249
+    metallb.io/allow-shared-ip: pihole-secondary-svc
+  type: LoadBalancer
+  mixedService: false
+  port: 53
+  externalTrafficPolicy: Local
+
+serviceDhcp:
+  enabled: false
+
+serviceWeb:
+  annotations:
+    metallb.io/loadBalancerIPs: 192.168.1.249
+    metallb.io/allow-shared-ip: pihole-secondary-svc
+  type: LoadBalancer
+  http:
+    enabled: true
+    port: 80
+  https:
+    enabled: true
+    port: 443
+  externalTrafficPolicy: Local
+
+virtualHost: pi.hole
+
+ingress:
+  enabled: false
+
+probes:
+  liveness:
+    type: httpGet
+    enabled: true
+    initialDelaySeconds: 30
+    failureThreshold: 10
+    timeoutSeconds: 5
+    port: http
+    scheme: HTTP
+  readiness:
+    enabled: true
+    initialDelaySeconds: 30
+    failureThreshold: 3
+    timeoutSeconds: 5
+    port: http
+    scheme: HTTP
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    memory: 512Mi
+
+persistentVolumeClaim:
+  enabled: true
+  accessModes:
+    - ReadWriteOnce
+  size: "500Mi"
+  storageClass: longhorn
+
+priorityClassName: "system-cluster-critical"
+
+admin:
+  enabled: true
+  existingSecret: "pihole-password"
+  passwordKey: "password"
+
+extraEnvVars:
+  TZ: Europe/Amsterdam
+  FTLCONF_database_maxDBdays: "30"
+
+antiaff:
+  enabled: true
+  avoidRelease: pihole
+  strict: false
+  namespaces: []
+
+dnsmasq:
+  additionalHostsEntries:
+    - 192.168.1.100 homelab-0
+    - 192.168.1.101 homelab-1
+    - 192.168.1.102 homelab-2
+
+podDnsConfig:
+  enabled: true
+  policy: "None"
+  nameservers:
+    - 127.0.0.1
+    - 1.1.1.1
+    - 9.9.9.9

@@ -7,10 +7,13 @@ repositories:
     url: https://kubernetes-sigs.github.io/external-dns/
   - name: raw
     url: https://bedag.github.io/helm-charts/
+  - name: bjw-s
+    url: ghcr.io/bjw-s-labs/helm
+    oci: true
 
 ---
 releases:
-# pihole - DNS records and AdGuard
+# pihole - primary LAN DNS and ad-blocking (192.168.1.250)
   - name: pihole
     namespace: pihole-system
     chart: mojo2600/pihole
@@ -20,13 +23,29 @@ releases:
     values:
       - ./values/pihole.values.yaml
 
-# Automatic DNS for pihole
+# pihole-secondary - independent HA LAN DNS (192.168.1.249, RWO PVC, anti-affinity)
+  - name: pihole-secondary
+    namespace: pihole-system
+    chart: mojo2600/pihole
+    version: 2.39.0
+    values:
+      - ./values/pihole-secondary.values.yaml
+
+# Automatic DNS for primary pihole
   - name: externaldns-pihole
     namespace: pihole-system
     chart: external-dns/external-dns
     version: 1.24.0
     values:
       - ./values/externaldns.values.yaml
+
+# Automatic DNS for secondary pihole (bjw-s app-template avoids duplicate external-dns CRDs)
+  - name: externaldns-pihole-secondary
+    namespace: pihole-system
+    chart: bjw-s/app-template
+    version: 5.0.1
+    values:
+      - ./values/externaldns-secondary.values.yaml
 
   - name: pihole-ingress
     namespace: pihole-system

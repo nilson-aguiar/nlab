@@ -12,7 +12,7 @@ dualStack:
   enabled: false
 
 dnsHostPort:
-  enabled: true
+  enabled: false
   port: 53
 
 # -- Configuration for the DNS service on port 53
@@ -137,13 +137,12 @@ probes:
 # -- choice for the user. This also increases chances charts run on environments with little
 # -- resources, such as Minikube. If you do want to specify resources, uncomment the following
 # -- lines, adjust them as necessary, and remove the curly braces after 'resources:'.
-resources: {}
-  # limits:
-  #  cpu: 100m
-  #  memory: 128Mi
-  # requests:
-  #  cpu: 100m
-#  memory: 128Mi
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    memory: 512Mi
 
 # -- `spec.PersitentVolumeClaim` configuration
 persistentVolumeClaim:
@@ -175,7 +174,7 @@ nodeSelector: {}
 tolerations: []
 
 # -- Specify a priorityClassName
-# priorityClassName: ""
+priorityClassName: "system-cluster-critical"
 
 # Reference: https://kubernetes.io/docs/concepts/workloads/pods/pod-topology-spread-constraints/
 topologySpreadConstraints: []
@@ -201,8 +200,9 @@ admin:
   # reflector.v1.k8s.emberstack.com/reflection-allowed-namespaces: "external-dns"
 
 # -- extraEnvironmentVars is a list of extra enviroment variables to set for pihole to use
-extraEnvVars: {}
-# TZ: UTC
+extraEnvVars:
+  TZ: Europe/Amsterdam
+  FTLCONF_database_maxDBdays: "30"
 
 # -- extraEnvVarsSecret is a list of secrets to load in as environment variables.
 extraEnvVarsSecret: {}
@@ -212,12 +212,12 @@ extraEnvVarsSecret: {}
 
 antiaff:
   # -- set to true to enable antiaffinity (example: 2 pihole DNS in the same cluster)
-  enabled: false
+  enabled: true
   # -- Here you can set the pihole release (you set in `helm install <releasename> ...`)
   # you want to avoid
-  avoidRelease: pihole1
+  avoidRelease: pihole-secondary
   # -- Here you can choose between preferred or required
-  strict: true
+  strict: false
   # -- Here you can pass namespaces to be part of those inclueded in anti-affinity
   namespaces: []
 
@@ -269,9 +269,10 @@ dnsmasq:
   # - address=/bar.foo/192.168.178.11
 
   # -- Dnsmasq reads the /etc/hosts file to resolve ips. You can add additional entries if you like
-  additionalHostsEntries: []
-  # - 192.168.0.3     host4
-  # - 192.168.0.4     host5
+  additionalHostsEntries:
+    - 192.168.1.100 homelab-0
+    - 192.168.1.101 homelab-1
+    - 192.168.1.102 homelab-2
 
   # -- Static DHCP config
   staticDhcpEntries: []

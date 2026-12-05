@@ -140,9 +140,27 @@ in
   boot.kernel.sysctl."net.ipv4.ip_forward" = 1;
 
   networking.hostName = meta.hostname; # Define your hostname.
+  # Static cluster node entries so k3s server joins (--server https://homelab-0/1:6443)
+  # never depend on LAN or in-cluster DNS.
+  networking.hosts = {
+    "192.168.1.100" = [ "homelab-0" "homelab-0.home" ];
+    "192.168.1.101" = [ "homelab-1" "homelab-1.home" ];
+    "192.168.1.102" = [ "homelab-2" "homelab-2.home" ];
+  };
+  # Avoid circular DNS dependency (nodes & CoreDNS -> in-cluster Pi-hole -> cluster)
+  # by pinning static public upstream resolvers instead of DHCP-provided Pi-hole.
+  networking.nameservers = [ "1.1.1.1" "9.9.9.9" ];
   # Pick only one of the below networking options.
   # networking.wireless.enable = true;  # Enables wireless support via wpa_supplicant.
-  networking.networkmanager.enable = true;  # Easiest to use and most distros use this by default.
+  networking.networkmanager = {
+    enable = true;  # Easiest to use and most distros use this by default.
+    dns = "none";
+  };
+  # Ensure openresolv immediately drops any pre-existing NetworkManager interface
+  # entry on nixos-rebuild switch without requiring a reboot.
+  networking.resolvconf.extraConfig = ''
+    deny_interfaces="NetworkManager"
+  '';
 
   # Set your time zone.
   time.timeZone = "Europe/Amsterdam";

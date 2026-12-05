@@ -1,0 +1,4 @@
+releases:
+  - name: coredns-ha
+    namespace: kube-system
+    chart: ./kustomize

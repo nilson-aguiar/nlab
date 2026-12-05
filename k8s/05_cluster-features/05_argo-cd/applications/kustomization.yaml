@@ -6,6 +6,7 @@ resources:
   - argo-cd.yaml
   - cert-manager.yaml
   - cloudflare-tunnel.yaml
+  - coredns.yaml
   - database.yaml
   - home-assistant.yaml
   - longhorn-storage.yaml

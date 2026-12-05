@@ -1,0 +1,102 @@
+defaultPodOptions:
+  automountServiceAccountToken: true
+  securityContext:
+    fsGroup: 65534
+    runAsNonRoot: true
+    seccompProfile:
+      type: RuntimeDefault
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          podAffinityTerm:
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/instance: externaldns-pihole
+                app.kubernetes.io/name: external-dns
+            topologyKey: kubernetes.io/hostname
+
+serviceAccount:
+  default:
+    enabled: false
+
+controllers:
+  main:
+    strategy: Recreate
+    serviceAccount:
+      name: external-dns
+    containers:
+      external-dns:
+        image:
+          repository: registry.k8s.io/external-dns/external-dns
+          tag: v0.24.0
+          pullPolicy: IfNotPresent
+        args:
+          - --log-level=info
+          - --log-format=text
+          - --interval=1m
+          - --source=service
+          - --source=ingress
+          - --source=traefik-proxy
+          - --policy=sync
+          - --registry=txt
+          - --txt-owner-id=homelab
+          - --domain-filter=local.naguiar.dev
+          - --provider=pihole
+          - --pihole-server=http://pihole-secondary-web.pihole-system.svc.cluster.local
+          - --pihole-tls-skip-verify
+        env:
+          EXTERNAL_DNS_PIHOLE_PASSWORD:
+            valueFrom:
+              secretKeyRef:
+                key: password
+                name: pihole-password
+        ports:
+          - name: http
+            containerPort: 7979
+        probes:
+          liveness:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /healthz
+                port: http
+              initialDelaySeconds: 10
+              periodSeconds: 10
+              timeoutSeconds: 5
+              failureThreshold: 2
+          readiness:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /healthz
+                port: http
+              initialDelaySeconds: 5
+              periodSeconds: 10
+              timeoutSeconds: 5
+              failureThreshold: 6
+        resources:
+          requests:
+            cpu: 10m
+            memory: 64Mi
+          limits:
+            memory: 128Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+              - ALL
+          privileged: false
+          readOnlyRootFilesystem: true
+          runAsGroup: 65532
+          runAsNonRoot: true
+          runAsUser: 65532
+
+service:
+  main:
+    controller: main
+    ports:
+      http:
+        port: 7979
