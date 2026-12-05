@@ -3,7 +3,7 @@
 - **Priority**: High
 - **Category**: Networking / DNS
 - **Type**: GitOps PR + k3s Addon Config
-- **Status**: In Progress (PR ready — pending merge, ArgoCD sync, NixOS rebuild, and router DHCP update)
+- **Status**: Done (2026-12-05)
 - **Related Files**:
   - [k8s/03_ingress-dns/01_coredns/helmfile.yaml](../k8s/03_ingress-dns/01_coredns/helmfile.yaml)
   - [k8s/03_ingress-dns/01_coredns/kustomize/kustomization.yaml](../k8s/03_ingress-dns/01_coredns/kustomize/kustomization.yaml)
@@ -58,6 +58,14 @@
   ```bash
   kubectl logs -n cloudflare -l app.kubernetes.io/name=cloudflared --tail=20
   ```
+
+## Resolution & Live Verification (2026-12-05)
+
+- **CoreDNS HA & Split-DNS (`kube-system`)**: Registered ArgoCD `Application/coredns` (`Synced` / `Healthy`) managing `HPA/coredns` (`minReplicas: 2`, `maxReplicas: 3`), `PDB/coredns` (`minAvailable: 1`), and `ConfigMap/coredns-custom` (`local.naguiar.dev:53` sequential to `192.168.1.250` -> `192.168.1.249`; `home:53` to `192.168.1.1`). Verified `2/2` freshly restarted CoreDNS pods running across `homelab-1` and `homelab-2` (`0` restarts).
+- **Host / CoreDNS Circular Loop Removed (`homelab-0`, `homelab-1`, `homelab-2`)**: Rebuilt all 3 NixOS nodes with static `networking.hosts` for `homelab-0/1/2`, static `networking.nameservers = [ "1.1.1.1" "9.9.9.9" ]`, `networking.networkmanager.dns = "none"`, and `deny_interfaces="NetworkManager"`. Verified `/etc/resolv.conf` on all 3 nodes lists only `1.1.1.1` and `9.9.9.9` and CoreDNS rolled out onto the updated host DNS configuration.
+- **Pi-hole Hardening & Secondary Redundancy (`pihole-system`)**: Hardened primary `pihole` (`192.168.1.250`, `homelab-0`, `Burstable` `50m`/`128Mi` requests and `512Mi` limit, `system-cluster-critical`, `maxDBdays = 30`, `dnsHostPort` disabled, anti-affinity) and deployed `pihole-secondary` (`192.168.1.249`, `homelab-1`, `500Mi` `RWO` Longhorn PVC, `Recreate` strategy) plus `externaldns-pihole-secondary` (`bjw-s/app-template`).
+- **ExternalDNS v0.24.0 Sync Fix**: Switched both `externaldns-pihole` (`homelab-2`) and `externaldns-pihole-secondary` (`homelab-0`) to `registry: noop`, `policy: upsert-only`, and `--enable-legacy-annotation-prefix` (`external-dns.alpha.kubernetes.io/target`). Verified both report `71` source endpoints, `42` verified `*.local.naguiar.dev` A records, and `0` registry errors, with all `42` records populated in `pihole-secondary` and primary backfilled (`56` local A records).
+- **Remaining Manual LAN Step**: Update the LAN router DHCP DNS2 from `192.168.1.1` to `192.168.1.249` (keeping DNS1 = `192.168.1.250`) and optionally Teleporter-copy custom domain rules (`Settings -> Teleporter`) to secondary Pi-hole. (Primary PVC `RWX -> RWO` migration remains tracked in [10-longhorn-tuning-and-rwx-to-rwo-migration.md](./10-longhorn-tuning-and-rwx-to-rwo-migration.md).)
 
 ## Rollout Sequence (Post-Merge)
 

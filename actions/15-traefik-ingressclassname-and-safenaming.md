@@ -81,7 +81,7 @@ Affected files (39 files with active annotations + 1 Helm template):
 3. **`raw/raw` Chart Values Files (3 active + 2 legacy/backup)**:
    - Active:
      - [k8s/03_ingress-dns/02_traefik/values/extras.values.yaml](../k8s/03_ingress-dns/02_traefik/values/extras.values.yaml) (also drop the now-empty `annotations:` block on `traefik-dashboard`)
-     - [k8s/03_ingress-dns/03_pihole-dns/values/pihole.ingress.values.yaml](../k8s/03_ingress-dns/03_pihole-dns/values/pihole.ingress.values.yaml)
+     - [k8s/03_ingress-dns/03_pihole-dns/values/pihole.ingress.values.yaml](../k8s/03_ingress-dns/03_pihole-dns/values/pihole.ingress.values.yaml) (2 `IngressRoute` entries: `pihole-ingress-route` and `pihole-secondary-ingress-route`)
      - [k8s/04_monitoring/03_telemetry/values/otlp.ingress.values.yaml](../k8s/04_monitoring/03_telemetry/values/otlp.ingress.values.yaml)
    - Legacy / backup:
      - [k8s/05_cluster-features/02_influxdb/values/ingress.values.yaml](../k8s/05_cluster-features/02_influxdb/values/ingress.values.yaml) (abandoned; skip if deleted via [14-cleanup-orphaned-resources-and-namespaces.md](./14-cleanup-orphaned-resources-and-namespaces.md))
@@ -155,4 +155,4 @@ providers:  # @schema additionalProperties: false
 - **`pihole-dns` `OutOfSync` status ([11-argocd-drift-pdb-and-dex-cleanup.md](./11-argocd-drift-pdb-and-dex-cleanup.md))**: `pihole-dns` has auto-sync disabled, so the `pihole.ingress.values.yaml` update requires manually syncing `pihole-dns` in ArgoCD to take effect in-cluster.
 - **Abandoned `influxdb` namespace ([14-cleanup-orphaned-resources-and-namespaces.md](./14-cleanup-orphaned-resources-and-namespaces.md))**: `influxdb/influx-ingress-route` will continue triggering the annotation warning until that namespace is deleted or its manifest is updated.
 - **Metric series rename with `safeNaming: true`**: Changes `service` and `router` label values in `traefik_*` Prometheus/OTLP metrics (one-time series break); choose `safeNaming: false` if historical metric label continuity matters more.
-- **ExternalDNS**: Keep `external-dns.alpha.kubernetes.io/target` annotations untouched; ExternalDNS does not depend on `kubernetes.io/ingress.class`.
+- **ExternalDNS**: ExternalDNS does not depend on `kubernetes.io/ingress.class`. However, ExternalDNS `v0.24.0` deprecated the `external-dns.alpha.kubernetes.io/` prefix (currently kept active via `--enable-legacy-annotation-prefix` in [externaldns.values.yaml](../k8s/03_ingress-dns/03_pihole-dns/values/externaldns.values.yaml) and [externaldns-secondary.values.yaml](../k8s/03_ingress-dns/03_pihole-dns/values/externaldns-secondary.values.yaml)), so this `IngressRoute` sweep is a good opportunity to also migrate `external-dns.alpha.kubernetes.io/target` -> `external-dns.kubernetes.io/target` across the same manifests and drop `--enable-legacy-annotation-prefix`.
