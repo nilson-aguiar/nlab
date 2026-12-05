@@ -7,9 +7,9 @@ sources:
   - ingress
   - traefik-proxy
 
-policy: sync
+policy: upsert-only
+registry: noop
 logLevel: info
-txtOwnerId: homelab
 
 domainFilters:
   - local.naguiar.dev
@@ -17,6 +17,7 @@ domainFilters:
 # The new chart uses extraArgs for provider-specific settings.
 # See https://github.com/kubernetes-sigs/external-dns/blob/master/docs/tutorials/pihole.md
 extraArgs:
+  - --enable-legacy-annotation-prefix
   - --pihole-server=http://pihole-web.pihole-system.svc.cluster.local
   - --pihole-tls-skip-verify
 
