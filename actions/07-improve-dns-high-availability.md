@@ -3,10 +3,20 @@
 - **Priority**: High
 - **Category**: Networking / DNS
 - **Type**: GitOps PR + k3s Addon Config
-- **Status**: Todo
+- **Status**: In Progress (PR ready — pending merge, ArgoCD sync, NixOS rebuild, and router DHCP update)
 - **Related Files**:
+  - [k8s/03_ingress-dns/01_coredns/helmfile.yaml](../k8s/03_ingress-dns/01_coredns/helmfile.yaml)
+  - [k8s/03_ingress-dns/01_coredns/kustomize/kustomization.yaml](../k8s/03_ingress-dns/01_coredns/kustomize/kustomization.yaml)
+  - [k8s/03_ingress-dns/01_coredns/kustomize/hpa.yaml](../k8s/03_ingress-dns/01_coredns/kustomize/hpa.yaml)
+  - [k8s/03_ingress-dns/01_coredns/kustomize/pdb.yaml](../k8s/03_ingress-dns/01_coredns/kustomize/pdb.yaml)
+  - [k8s/03_ingress-dns/01_coredns/kustomize/coredns-custom.yaml](../k8s/03_ingress-dns/01_coredns/kustomize/coredns-custom.yaml)
+  - [k8s/05_cluster-features/05_argo-cd/applications/coredns.yaml](../k8s/05_cluster-features/05_argo-cd/applications/coredns.yaml)
+  - [k8s/03_ingress-dns/03_pihole-dns/helmfile.yaml](../k8s/03_ingress-dns/03_pihole-dns/helmfile.yaml)
   - [k8s/03_ingress-dns/03_pihole-dns/values/pihole.values.yaml](../k8s/03_ingress-dns/03_pihole-dns/values/pihole.values.yaml)
+  - [k8s/03_ingress-dns/03_pihole-dns/values/pihole-secondary.values.yaml](../k8s/03_ingress-dns/03_pihole-dns/values/pihole-secondary.values.yaml)
   - [k8s/03_ingress-dns/03_pihole-dns/values/externaldns.values.yaml](../k8s/03_ingress-dns/03_pihole-dns/values/externaldns.values.yaml)
+  - [k8s/03_ingress-dns/03_pihole-dns/values/externaldns-secondary.values.yaml](../k8s/03_ingress-dns/03_pihole-dns/values/externaldns-secondary.values.yaml)
+  - [k8s/03_ingress-dns/03_pihole-dns/values/pihole.ingress.values.yaml](../k8s/03_ingress-dns/03_pihole-dns/values/pihole.ingress.values.yaml)
   - [nixos/configuration.nix](../nixos/configuration.nix)
 
 ## Problem & Observed Evidence
@@ -48,6 +58,19 @@
   ```bash
   kubectl logs -n cloudflare -l app.kubernetes.io/name=cloudflared --tail=20
   ```
+
+## Rollout Sequence (Post-Merge)
+
+1. Merge PR to `main`.
+2. In ArgoCD UI, review diff and sync `pihole-dns` first (brings up `pihole-secondary` on `192.168.1.249`, hardens primary `pihole` on `192.168.1.250`, upgrades to `2.39.0` / `external-dns 1.24.0`, prunes stale `Ingress/pihole`, drops unused `lan-bridge` annotation). Verify both `pihole` and `pihole-secondary` pods are Ready on different nodes and answering DNS on `192.168.1.250` and `192.168.1.249`.
+3. In ArgoCD UI, sync `argo-cd` (registers the `coredns` Application, which auto-syncs `HPA/coredns`, `PDB/coredns`, and `ConfigMap/coredns-custom` in `kube-system`). Verify 2 `coredns` pods are Ready on different nodes.
+4. On each NixOS node (`homelab-0`, `homelab-1`, `homelab-2`), one at a time, run:
+   ```bash
+   sudo nixos-rebuild switch --upgrade --refresh --flake github:nilson-aguiar/nlab?dir=nixos
+   ```
+   Verify `cat /etc/resolv.conf` shows only `1.1.1.1` and `9.9.9.9` (no `192.168.1.250`) and `getent hosts homelab-0 homelab-1 homelab-2` resolves statically.
+5. Run `kubectl rollout restart deploy/coredns -n kube-system` so existing CoreDNS pods recreate with the new `/etc/resolv.conf` (`1.1.1.1` / `9.9.9.9`).
+6. Update LAN router DHCP DNS2 from `192.168.1.1` to `192.168.1.249` (keeping DNS1 = `192.168.1.250`). Optionally use Pi-hole Teleporter (`Settings -> Teleporter`) to copy custom domain rules from primary to secondary Pi-hole.
 
 ## Risks & Dependencies
 

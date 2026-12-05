@@ -20,6 +20,26 @@ resources:
       tls:
         secretName: certificate-tls
   - apiVersion: traefik.io/v1alpha1
+    kind: IngressRoute
+    metadata:
+      annotations:
+        external-dns.alpha.kubernetes.io/target: 192.168.1.200
+        kubernetes.io/ingress.class: traefik-external
+      name: pihole-secondary-ingress-route
+    spec:
+      entryPoints:
+        - websecure
+      routes:
+        - match: Host(`pihole-secondary.local.naguiar.dev`)
+          kind: Rule
+          middlewares:
+            - name: pihole-default-headers
+          services:
+            - name: pihole-secondary-web
+              port: http
+      tls:
+        secretName: certificate-tls
+  - apiVersion: traefik.io/v1alpha1
     kind: Middleware
     metadata:
       name: pihole-default-headers

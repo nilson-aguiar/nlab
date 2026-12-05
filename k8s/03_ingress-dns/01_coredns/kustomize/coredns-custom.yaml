@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: coredns-custom
+  namespace: kube-system
+data:
+  local-naguiar-dev.server: |
+    local.naguiar.dev:53 {
+        errors
+        cache 30
+        forward . 192.168.1.250 192.168.1.249 {
+            policy sequential
+            max_fails 2
+            expire 10s
+        }
+    }
+  home.server: |
+    home:53 {
+        errors
+        cache 30
+        forward . 192.168.1.1
+    }
