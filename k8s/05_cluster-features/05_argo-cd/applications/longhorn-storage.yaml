@@ -19,6 +19,7 @@ spec:
     server: https://kubernetes.default.svc
     namespace: longhorn-system
   syncPolicy:
+    # Intentionally manual-sync so Longhorn storage/CRD upgrades are reviewed before applying.
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true

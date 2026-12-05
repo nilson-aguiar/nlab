@@ -3,7 +3,7 @@
 - **Priority**: Medium
 - **Category**: GitOps / ArgoCD
 - **Type**: GitOps PR + Live Sync
-- **Status**: Todo
+- **Status**: In Progress
 - **Related Files**:
   - [k8s/05_cluster-features/05_argo-cd/values/argocd.values.yaml](../k8s/05_cluster-features/05_argo-cd/values/argocd.values.yaml)
   - [k8s/05_cluster-features/05_argo-cd/helmfile.yaml](../k8s/05_cluster-features/05_argo-cd/helmfile.yaml)
@@ -51,3 +51,9 @@
 
 - **Careful with `pihole-dns` sync**: Because `pihole-dns` has been `OutOfSync` since Oct 17, inspect its diff in ArgoCD before syncing so Pi-hole DNS doesn't drop or recreate its PVC unexpectedly.
 - **Unblocks**: Fixing `argocd-redis` PDB unblocks safe `kubectl drain` on `homelab-0` for [01-ssd-endurance-and-btrfs-write-amplification.md](./01-ssd-endurance-and-btrfs-write-amplification.md) and NixOS maintenance.
+
+## Progress Notes (2026-12-05)
+
+- Confirmed live that all 31 ArgoCD `Application`s (including `networking` and `pihole-dns`, with stale `multus` ConfigMaps pruned) are already `Synced` and `Healthy` at `9d2536f` following Actions 07, 09, and 14.
+- Opened GitOps PR (`argocd_drift_pdb_cleanup`) disabling `redis.pdb` and `dex`, and codifying `spec.syncPolicy.automated` (`prune: true`, `selfHeal: true`) in Git for `argo-cd`, `database`, `networking`, `nfs-storage`, `pihole-dns`, `reflector`, and `traefik` (keeping `longhorn-storage` intentionally manual-sync).
+- Intentionally kept `hostPath` (`/home/naguiar/.config/sops/age`) for the SOPS age key since NixOS `sops-nix` already provisions it on every cluster node and keeping `hostPath` avoids maintaining an extra out-of-git bootstrap `Secret` in etcd.

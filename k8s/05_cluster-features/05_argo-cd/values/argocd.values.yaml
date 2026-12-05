@@ -449,7 +449,7 @@ controller:
 
 ## Dex
 dex:
-  enabled: true
+  enabled: false
   name: dex-server
   metrics:
     enabled: false
@@ -508,8 +508,7 @@ redis:
   enabled: true
   name: redis
   pdb:
-    enabled: true
-    minAvailable: 1
+    enabled: false
 
   ## Prometheus redis-exporter sidecar
   exporter:
