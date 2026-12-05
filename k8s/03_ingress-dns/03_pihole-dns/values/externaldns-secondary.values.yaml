@@ -38,10 +38,10 @@ controllers:
           - --source=service
           - --source=ingress
           - --source=traefik-proxy
-          - --policy=sync
-          - --registry=txt
-          - --txt-owner-id=homelab
+          - --policy=upsert-only
+          - --registry=noop
           - --domain-filter=local.naguiar.dev
+          - --enable-legacy-annotation-prefix
           - --provider=pihole
           - --pihole-server=http://pihole-secondary-web.pihole-system.svc.cluster.local
           - --pihole-tls-skip-verify
