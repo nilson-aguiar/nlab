@@ -23,8 +23,8 @@
   - Deleted all 8 empty/stale namespaces: `ai`, `grafana-system`, `kube-vip-system`, `nfd-system`, `obsidian`, `nginx-system`, `manga` (unused `komga-media` PV separate from active `reader/komga-media`), and `influxdb` (unused `0/0` deployment and 3 PVCs totaling `32Gi`).
 - **Verification & Follow-ups**:
   - Verified live via `kubectl`: all 8 deleted namespaces are absent, `default` has only `service/kubernetes`, `kubectl get pv | grep -v Bound` returns no non-Bound PVs, `volumes.longhorn.io/pvc-6c6636fa-a81b-4d83-ae14-5f7ab7711d46` and `kube-prometheus-stack-kubelet` return `NotFound`, `192.168.1.128-26` is gone from Whereabouts IPPools, and `pihole-ingress-route`, `n8n` `IngressRoute`, `postgres` (`3/3`), `reader/komga`, and `gaming/romm` are healthy.
-  - Legacy `pihole-system/ingress/pihole` and `n8n/ingress/n8n` will be pruned once this PR merges and ArgoCD syncs (`pihole-dns` sync is tracked in [11-argocd-drift-pdb-and-dex-cleanup.md](./11-argocd-drift-pdb-and-dex-cleanup.md)).
-  - Stale Longhorn `BackupVolume`s in `longhorn-system` remain available for optional pruning in the Longhorn UI (`Backup` tab).
+  - `pihole-dns` and `n8n` synced in ArgoCD (`Synced` / `Healthy`), and `kubectl get ingress -A` confirmed `No resources found` (both legacy `Ingress`es pruned).
+  - Pruned all 17 orphaned Longhorn `BackupVolume`s (~470 GiB / ~504 GB on NFS, including ~432.9 GiB from former `monitoring/vmsingle`) and 3 failed (`Error`) `SystemBackup`s (`feb-2`, `system-b-d7c0bcab-edb1-4048-b528-c4660f1f2a50`, `system-b-e152cb64-f9b4-4887-a61e-4bb59b4ec151`), keeping the 3 `Ready` `SystemBackup`s intact (`16` of `17` `BackupVolume`s deleted immediately; `pvc-f3e9a352-7199-48da-a6a9-141eede246b6-f6064930` actively finalizing NFS blocks with `backuptarget/default` `AVAILABLE: true`).
 
 ## Problem & Observed Evidence
 
