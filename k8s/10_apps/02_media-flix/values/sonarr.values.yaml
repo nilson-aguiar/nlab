@@ -81,7 +81,7 @@ persistence:
     # size: 5Gi
     # storageClass: longhorn
     # retain: true
-    # accessMode: ReadWriteMany
+    # accessMode: ReadWriteOnce
   tmp:
     type: emptyDir
   media:
