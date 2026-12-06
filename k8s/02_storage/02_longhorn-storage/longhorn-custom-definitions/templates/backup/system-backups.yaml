@@ -10,3 +10,9 @@ spec:
   task: "system-backup"
   retain: 2
   concurrency: 1
+  parameters:
+    # Back up Longhorn system metadata only: volume backups are already handled by
+    # backup-daily/weekly/monthly (default group) and CNPG ScheduledBackup (PostgreSQL).
+    # Using "disabled" prevents raw crash-inconsistent snapshots of PostgreSQL/vmsingle
+    # and avoids a Longhorn v1.13.0 deadlock when autoCleanupSnapshotAfterOnDemandBackupCompleted=true.
+    volume-backup-policy: "disabled"
