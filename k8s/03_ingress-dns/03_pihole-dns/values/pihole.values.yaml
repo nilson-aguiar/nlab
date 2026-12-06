@@ -4,9 +4,7 @@ DNS2: ""
 
 
 replicaCount: 1
-strategyType: RollingUpdate
-maxSurge: 1
-maxUnavailable: 1
+strategyType: Recreate
 
 dualStack:
   enabled: false
@@ -153,16 +151,16 @@ persistentVolumeClaim:
   # -- Annotations for the `PersitentVolumeClaim`
   annotations: {}
   accessModes:
-    - ReadWriteMany
+    - ReadWriteOnce
   # -- volume claim size
-  size: "500Mi"
+  size: "1Gi"
   ## If defined, storageClassName: <storageClass>
   ## If set to "-", storageClassName: "", which disables dynamic provisioning
   ## If undefined (the default) or set to null, no storageClassName spec is
   ##   set, choosing the default provisioner.  (gp2 on AWS, standard on
   ##   GKE, AWS & OpenStack)
   ##
-  # storageClass: "-"
+  storageClass: longhorn
   ## If subPath is set mount a sub folder of a volume instead of the root of the volume.
   ## This is especially handy for volume plugins that don't natively support sub mounting (like glusterfs).
   ## subPath: "pihole"
