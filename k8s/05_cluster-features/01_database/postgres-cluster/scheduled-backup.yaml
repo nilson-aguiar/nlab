@@ -1,0 +1,19 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: postgres-daily
+spec:
+  # CNPG uses 6-field cron (sec min hour dom month dow) in UTC.
+  # 05:30 UTC = 06:30 CET / 07:30 CEST, avoiding all Longhorn recurring jobs (01:00-06:00 local).
+  schedule: "0 30 5 * * *"
+  # Keep false so auto-syncing `database` before manual-syncing `longhorn-storage`
+  # does not trigger a backup before VolumeSnapshotClass/longhorn-backup-vsc exists.
+  immediate: false
+  # Keep backups independent of ScheduledBackup/Cluster lifecycle for disaster recovery;
+  # retention is enforced by CronJob/postgres-backup-prune.
+  backupOwnerReference: none
+  method: volumeSnapshot
+  online: false
+  target: prefer-standby
+  cluster:
+    name: postgres

@@ -67,6 +67,16 @@ spec:
         key: queries
       - name: cnpg-custom-monitoring
         key: queries
+  backup:
+    target: prefer-standby
+    volumeSnapshot:
+      className: longhorn-backup-vsc
+      # Cold snapshot fences one standby (keeps primary online) so backups are
+      # self-contained and consistent without requiring an external WAL archive.
+      online: false
+      # Deleting a Backup CR cascades deletion to its VolumeSnapshot (and NFS backup via deletionPolicy: Delete),
+      # while keeping backups alive if Cluster/postgres itself is ever deleted.
+      snapshotOwnerReference: backup
   # see https://cloudnative-pg.io/documentation/1.22/kubernetes_upgrade/
   nodeMaintenanceWindow:
     reusePVC: false # rebuild from other replica instead

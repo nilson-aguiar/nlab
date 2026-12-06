@@ -2,8 +2,11 @@ apiVersion: longhorn.io/v1beta2
 kind: RecurringJob
 metadata:
   name: system-backup-monthly
+  namespace: longhorn-system
 spec:
-  cron: "0 2 1 * ?"
+  # Staggered away from backup-monthly (0 2 1 * ?) and other 01:00-05:00 recurring jobs
+  # to avoid backup-concurrent-limit (2) and NFS bandwidth contention on 192.168.1.110.
+  cron: "0 6 1 * ?"
   task: "system-backup"
   retain: 2
   concurrency: 1
