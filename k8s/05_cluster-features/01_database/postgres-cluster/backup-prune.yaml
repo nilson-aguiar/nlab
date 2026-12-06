@@ -1,0 +1,122 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: postgres-backup-prune
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: postgres-backup-prune
+rules:
+  - apiGroups: ["postgresql.cnpg.io"]
+    resources: ["backups"]
+    verbs: ["get", "list", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: postgres-backup-prune
+subjects:
+  - kind: ServiceAccount
+    name: postgres-backup-prune
+    namespace: cloudnative-pg
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: postgres-backup-prune
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: postgres-backup-prune
+spec:
+  schedule: "0 8 * * *"
+  timeZone: "Europe/Amsterdam"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 300
+      template:
+        spec:
+          serviceAccountName: postgres-backup-prune
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: prune
+              image: alpine/k8s:1.35.11
+              imagePullPolicy: IfNotPresent
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 25m
+                  memory: 64Mi
+                limits:
+                  memory: 128Mi
+              env:
+                - name: NAMESPACE
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: metadata.namespace
+                - name: CLUSTER_NAME
+                  value: "postgres"
+                - name: RETENTION_DAYS
+                  value: "14"
+                - name: MIN_KEEP
+                  value: "3"
+              command:
+                - /bin/sh
+                - -eu
+                - -c
+                - |
+                  echo "Checking volumeSnapshot backups for cluster=${CLUSTER_NAME} in namespace=${NAMESPACE} (retention=${RETENTION_DAYS}d, min_keep=${MIN_KEEP})"
+                  backups_json="$(kubectl get backups.postgresql.cnpg.io -n "${NAMESPACE}" -o json)"
+
+                  completed_count="$(printf '%s' "${backups_json}" | jq --arg cluster "${CLUSTER_NAME}" '[.items[] | select(.spec.cluster.name == $cluster and .spec.method == "volumeSnapshot" and .status.phase == "completed")] | length')"
+                  echo "Total completed volumeSnapshot backups: ${completed_count}"
+
+                  to_delete="$(printf '%s' "${backups_json}" | jq -r \
+                    --arg cluster "${CLUSTER_NAME}" \
+                    --argjson days "${RETENTION_DAYS}" \
+                    --argjson min_keep "${MIN_KEEP}" '
+                    (now - ($days * 86400)) as $cutoff |
+                    [
+                      .items[]
+                      | select(.spec.cluster.name == $cluster and .spec.method == "volumeSnapshot")
+                    ] as $all |
+                    (
+                      [ $all[] | select(.status.phase == "completed") ]
+                      | sort_by(.metadata.creationTimestamp) | reverse
+                      | .[$min_keep:][]
+                      | select((.metadata.creationTimestamp | fromdateiso8601) < $cutoff)
+                      | "\(.metadata.name)\tcompleted\t\(.metadata.creationTimestamp)"
+                    ),
+                    (
+                      $all[]
+                      | select(.status.phase == "failed")
+                      | select((.metadata.creationTimestamp | fromdateiso8601) < $cutoff)
+                      | "\(.metadata.name)\tfailed\t\(.metadata.creationTimestamp)"
+                    )
+                  ')"
+
+                  if [ -z "${to_delete}" ]; then
+                    echo "No expired backups to prune."
+                    exit 0
+                  fi
+
+                  printf '%s\n' "${to_delete}" | while IFS="$(printf '\t')" read -r name phase created; do
+                    echo "Deleting expired Backup ${name} (phase=${phase}, created=${created})"
+                    kubectl delete backup.postgresql.cnpg.io -n "${NAMESPACE}" "${name}"
+                  done
+                  echo "Backup pruning complete."

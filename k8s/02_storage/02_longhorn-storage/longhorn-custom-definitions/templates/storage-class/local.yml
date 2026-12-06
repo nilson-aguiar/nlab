@@ -4,6 +4,8 @@ metadata:
   name: longhorn-strict-local
   annotations:
     storageclass.kubernetes.io/is-default-class: "false"
+    # StorageClass.parameters is immutable; allow ArgoCD to recreate on parameter changes (existing PVs/PVCs are unaffected).
+    argocd.argoproj.io/sync-options: Force=true,Replace=true
 provisioner: driver.longhorn.io
 reclaimPolicy: Retain
 allowVolumeExpansion: true
@@ -14,9 +16,11 @@ parameters:
   staleReplicaTimeout: "1440" # 1 day
   fsType: "ext4"
   # diskSelector: "nvme"
+  # Assign a job-less group so Longhorn does not auto-apply the "default" raw
+  # snapshot/backup jobs to PostgreSQL PVCs (CNPG manages DB backups directly).
   recurringJobSelector: '[
       {
-        "name":"postgres-replica-storage",
+        "name":"no-snapshots",
         "isGroup":true
       }
     ]'

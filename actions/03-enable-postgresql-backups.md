@@ -3,13 +3,32 @@
 - **Priority**: Critical
 - **Category**: Database / Storage / Disaster Recovery
 - **Type**: GitOps PR + Live Verification
-- **Status**: Todo
+- **Status**: In Progress (GitOps PR Ready — Pending Merge, Sync & Restore Drill)
 - **Related Files**:
   - [k8s/05_cluster-features/01_database/postgres-cluster/cluster.yaml](../k8s/05_cluster-features/01_database/postgres-cluster/cluster.yaml)
+  - [k8s/05_cluster-features/01_database/postgres-cluster/scheduled-backup.yaml](../k8s/05_cluster-features/01_database/postgres-cluster/scheduled-backup.yaml)
+  - [k8s/05_cluster-features/01_database/postgres-cluster/backup-prune.yaml](../k8s/05_cluster-features/01_database/postgres-cluster/backup-prune.yaml)
   - [k8s/05_cluster-features/01_database/helmfile.yaml](../k8s/05_cluster-features/01_database/helmfile.yaml)
   - [k8s/02_storage/02_longhorn-storage/longhorn-custom-definitions/](../k8s/02_storage/02_longhorn-storage/)
+  - [k8s/02_storage/02_longhorn-storage/longhorn.values.yaml](../k8s/02_storage/02_longhorn-storage/longhorn.values.yaml)
   - [k8s/02_storage/03_volume-snapshot/helmfile.yaml](../k8s/02_storage/03_volume-snapshot/helmfile.yaml)
   - [02-rebuild-postgres-3-replica.md](./02-rebuild-postgres-3-replica.md)
+
+## Implementation Progress (2026-12-06)
+
+- **CNPG cold `VolumeSnapshot` backups to NAS**:
+  - Added `VolumeSnapshotClass/longhorn-backup-vsc` (`type: bak`, `backupTargetName: default`, `backupMode: incremental`, `deletionPolicy: Delete`) in [VolumeSnapshotClass.yaml](../k8s/02_storage/02_longhorn-storage/longhorn-custom-definitions/templates/storage-class/VolumeSnapshotClass.yaml) alongside the existing `longhorn-snapshot-vsc` (`type: snap`).
+  - Configured `spec.backup` in [cluster.yaml](../k8s/05_cluster-features/01_database/postgres-cluster/cluster.yaml) with `target: prefer-standby`, `className: longhorn-backup-vsc`, `online: false` (fences one standby for consistent snapshots without primary downtime or external WAL archiving), and `snapshotOwnerReference: backup`.
+  - Added [scheduled-backup.yaml](../k8s/05_cluster-features/01_database/postgres-cluster/scheduled-backup.yaml) (`ScheduledBackup/postgres-daily`, `0 30 5 * * *` UTC = `06:30 CET` / `07:30 CEST`, `immediate: false`, `backupOwnerReference: none`) and [backup-prune.yaml](../k8s/05_cluster-features/01_database/postgres-cluster/backup-prune.yaml) (`CronJob/postgres-backup-prune` at `08:00 Europe/Amsterdam`, 14-day retention with `MIN_KEEP=3`).
+- **Longhorn fixes**:
+  - Switched `StorageClass/longhorn-strict-local`'s nonexistent `postgres-replica-storage` selector group to `no-snapshots` (matching `vmsingle`'s opt-out) with `argocd.argoproj.io/sync-options: Force=true,Replace=true` in [local.yml](../k8s/02_storage/02_longhorn-storage/longhorn-custom-definitions/templates/storage-class/local.yml).
+  - Staggered `RecurringJob/system-backup-monthly` to `0 6 1 * ?` in [system-backups.yaml](../k8s/02_storage/02_longhorn-storage/longhorn-custom-definitions/templates/backup/system-backups.yaml) (confirmed root cause: commit `e30e3bb7` on 2026-07-06 collided with `backup-monthly` at `0 2 1 * ?`, causing timeouts including on 2026-12-01).
+  - Enabled `autoCleanupSnapshotAfterOnDemandBackupCompleted: "true"` in [longhorn.values.yaml](../k8s/02_storage/02_longhorn-storage/longhorn.values.yaml) so CSI `type: bak` backups purge temporary local snapshots on completion.
+  - Note: Pruning of the 3 older `Error` `SystemBackup` CRs (`feb-2`, `system-b-d7c0bcab-edb1-4048-b528-c4660f1f2a50`, `system-b-e152cb64-f9b4-4887-a61e-4bb59b4ec151`) was already completed in Action 14 (`9d2536f`).
+- **Remaining live steps (after PR merge & ArgoCD sync)**:
+  1. Merge GitOps PR -> `database` ArgoCD app auto-syncs (`ScheduledBackup` uses `immediate: false`); manually sync `longhorn-storage` in ArgoCD.
+  2. Trigger one manual on-demand `Backup` and verify NAS backup creation + temporary snapshot cleanup.
+  3. Perform a test restore into a temporary CNPG cluster to verify end-to-end recoverability, then mark this action Done.
 
 ## Problem & Observed Evidence
 

@@ -2,8 +2,10 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: cloudnative-pg
 resources:
+  - backup-prune.yaml
   - cluster.yaml
   - custom-monitoring.yaml
+  - scheduled-backup.yaml
   - service.yaml
   - superuser-secret.yaml
 
