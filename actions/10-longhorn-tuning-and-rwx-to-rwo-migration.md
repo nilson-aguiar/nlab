@@ -3,7 +3,7 @@
 - **Priority**: Medium
 - **Category**: Storage / Longhorn
 - **Type**: GitOps PR + Live Maintenance
-- **Status**: Todo
+- **Status**: Done (2026-12-06)
 - **Related Files**:
   - [k8s/02_storage/02_longhorn-storage/longhorn.values.yaml](../k8s/02_storage/02_longhorn-storage/longhorn.values.yaml)
   - [k8s/10_apps/02_media-flix/values/plex.values.yaml](../k8s/10_apps/02_media-flix/values/plex.values.yaml)
@@ -11,6 +11,23 @@
   - [k8s/10_apps/02_media-flix/values/sonarr.values.yaml](../k8s/10_apps/02_media-flix/values/sonarr.values.yaml)
   - [k8s/03_ingress-dns/03_pihole-dns/values/pihole.values.yaml](../k8s/03_ingress-dns/03_pihole-dns/values/pihole.values.yaml)
   - [02-rebuild-postgres-3-replica.md](./02-rebuild-postgres-3-replica.md)
+
+## Resolution (2026-12-06)
+
+- Merged GitOps PR (`aaf6d947`) and synced `pihole-dns`, `media-flix`, and `longhorn-storage` (all `Synced` / `Healthy`).
+- Updated [longhorn.values.yaml](../k8s/02_storage/02_longhorn-storage/longhorn.values.yaml):
+  - `replicaAutoBalance: "least-effort"` (`APPLIED: true`)
+  - `nodeDownPodDeletionPolicy: "delete-both-statefulset-and-deployment-pod"` (`APPLIED: true`)
+  - `orphanResourceAutoDeletion: "replica-data;instance"` (`APPLIED: true`)
+  - `guaranteedInstanceManagerCPU: 5` (`{"v1":"5","v2":"5"}`, queued to apply automatically to each `instance-manager` pod on its next detach/reboot without disrupting live volumes).
+- Intentionally deferred raising `homelab-0` `slower-ssd` `storageReserved` while `homelab-1` NVMe still has negative headroom ([01-ssd-endurance-and-btrfs-write-amplification.md](./01-ssd-endurance-and-btrfs-write-amplification.md)).
+- Migrated all 4 single-replica `RWX` PVCs to `RWO` (`Retain`, `disableRevisionCounter: true`, StorageClass `longhorn`) via zero-data-loss `rsync` + PV rebind:
+  - `media-flix/plex-cache` (`10Gi`, `pvc-093a04f0-4a41-40e1-b6d0-633d80f57843`)
+  - `media-flix/radarr-config` (`5Gi`, `pvc-58c995ea-896e-4ec2-a823-e16e1da39875`)
+  - `media-flix/sonarr-config` (`5Gi`, `pvc-ea62c14d-d1ce-47ab-bc98-34bf573f9818`) and updated commented `accessMode` in [sonarr.values.yaml](../k8s/10_apps/02_media-flix/values/sonarr.values.yaml)
+  - `pihole-system/pihole` (`500Mi` -> `1Gi`, `pvc-ffb86118-7f48-4beb-834f-bb073266afdc`), and updated [pihole.values.yaml](../k8s/03_ingress-dns/03_pihole-dns/values/pihole.values.yaml) to `strategyType: Recreate`, `accessModes: [ReadWriteOnce]`, `size: "1Gi"`, `storageClass: longhorn`.
+- Verified `0` `share-manager` pods remain in `longhorn-system` and all 34 active Longhorn volumes are `rwo`, `attached`, and `healthy`.
+- Deleted the 4 old `Released` `RWX` PVs and detached Longhorn volumes (`pvc-ea3508cb-ad05-47c2-aff7-3aae5c5d2767`, `pvc-317d66f4-7adb-4a9d-9242-fcc6beb0a703`, `pvc-43b5d5a5-57ce-4d18-b034-cb1a8cd97529`, `pvc-4a77af71-b23e-427f-897d-b095445d4dab`), reclaiming `10Gi` scheduled on `homelab-1` NVMe, `10.5Gi` on `homelab-1` `slower-ssd`, and `20.5Gi` on `homelab-0` `slower-ssd` (legacy NFS `BackupVolume`s remain on Synology for optional later pruning after the new `RWO` volumes run nightly backups).
 
 ## Problem & Observed Evidence
 
