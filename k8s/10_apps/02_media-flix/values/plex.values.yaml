@@ -24,6 +24,7 @@ controllers:
           TZ: Europe/Amsterdam
           PLEX_ADVERTISE_URL: https://plex.local.naguiar.dev:443 #,http://192.168.42.128:32400
           PLEX_NO_AUTH_NETWORKS: 192.168.1.0/24,10.42.0.0/16
+          PLEX_PREFERENCE_LAN_NETWORKS: "LanNetworksBandwidth=192.168.1.0/24,10.42.0.0/16"
         probes:
           liveness: &plexProbes
             enabled: true
@@ -54,7 +55,7 @@ controllers:
             cpu: 150m
             memory: 512Mi
           limits:
-            memory: 1Gi
+            memory: 2Gi
 defaultPodOptions:
   securityContext:
     runAsNonRoot: true
