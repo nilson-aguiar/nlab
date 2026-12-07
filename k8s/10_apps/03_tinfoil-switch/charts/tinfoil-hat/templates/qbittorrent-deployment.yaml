@@ -7,6 +7,9 @@ metadata:
     app: qbittorrent
 spec:
   replicas: 1
+  # Config volume is RWO (Longhorn); avoid two pods fighting over it during rollouts
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: qbittorrent
@@ -45,6 +48,10 @@ spec:
           volumeMounts:
             - name: dev-net-tun
               mountPath: /dev/net/tun
+          {{- with .Values.qbittorrent.vpn.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
         {{- end }}
         - name: qbittorrent
           image: "{{ .Values.qbittorrent.image.repository }}:{{ .Values.qbittorrent.image.tag }}"
