@@ -3,6 +3,12 @@ operatorConfig:
     - "tag:k8s-operator"
   hostname: "tailscale-operator"
   logging: "info"
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
 
 proxyConfig:
   defaultTags: "tag:k8s"
