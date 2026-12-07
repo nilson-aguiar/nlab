@@ -63,6 +63,12 @@ qbittorrent:
     firewallOutboundSubnets: "10.42.0.0/16,10.43.0.0/16,192.168.1.0/24"
     wireguardPrivateKey: "CHANGE_ME"
     wireguardAddresses: "10.14.0.2/16"
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 128Mi
   image:
     repository: linuxserver/qbittorrent
     tag: latest

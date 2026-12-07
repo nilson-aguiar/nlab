@@ -80,7 +80,7 @@ controllers:
           UPLOAD_LOCATION: /data/storage
         resources:
           requests:
-            cpu: 500m
+            cpu: 100m
             memory: 512Mi
           limits:
             memory: 1Gi
