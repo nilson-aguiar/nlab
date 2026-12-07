@@ -24,3 +24,10 @@ ingress:
   - hostname: "*.naguiar.dev"
     service: http://ingress-traefik-internal.traefik-system.svc.cluster.local:80
   - service: http_status:404
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    memory: 128Mi
