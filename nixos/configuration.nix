@@ -119,8 +119,8 @@ in
 
   # Use the systemd-boot EFI boot loader.
   boot.loader.systemd-boot.enable = true;
-  # Limit boot entries so the 1GB ESP (/boot) doesn't fill up
-  boot.loader.systemd-boot.configurationLimit = 2;
+  # Limit boot entries so /boot doesn't fill up (homelab-0 has a 1GB ESP; homelab-1/2 have 128MB ESPs)
+  boot.loader.systemd-boot.configurationLimit = if meta.hostname == "homelab-0" then 2 else 1;
   boot.loader.efi.canTouchEfiVariables = true;
 
   boot.kernelModules = [ 
