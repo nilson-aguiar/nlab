@@ -157,6 +157,10 @@ defaultRules:
       enabled: true
     vm-health:
       enabled: true
+    # Quiet-cluster kube-scheduler histogram recording rules legitimately return 0 samples when idle;
+    # actual recording rule failures are still caught by RecordingRulesError.
+    RecordingRulesNoData:
+      enabled: false
 
 external:
   grafana:
