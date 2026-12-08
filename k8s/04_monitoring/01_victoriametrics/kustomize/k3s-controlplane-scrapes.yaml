@@ -1,0 +1,61 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMStaticScrape
+metadata:
+  name: k3s-kube-etcd
+  namespace: monitoring
+spec:
+  jobName: kube-etcd
+  targetEndpoints:
+    - targets:
+        - "192.168.1.100:2381"
+        - "192.168.1.101:2381"
+        - "192.168.1.102:2381"
+      scheme: http
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMStaticScrape
+metadata:
+  name: k3s-kube-proxy
+  namespace: monitoring
+spec:
+  jobName: kube-proxy
+  targetEndpoints:
+    - targets:
+        - "192.168.1.100:10249"
+        - "192.168.1.101:10249"
+        - "192.168.1.102:10249"
+      scheme: http
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMStaticScrape
+metadata:
+  name: k3s-kube-controller-manager
+  namespace: monitoring
+spec:
+  jobName: kube-controller-manager
+  targetEndpoints:
+    - targets:
+        - "192.168.1.100:10257"
+        - "192.168.1.101:10257"
+        - "192.168.1.102:10257"
+      scheme: https
+      bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+      tlsConfig:
+        insecureSkipVerify: true
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMStaticScrape
+metadata:
+  name: k3s-kube-scheduler
+  namespace: monitoring
+spec:
+  jobName: kube-scheduler
+  targetEndpoints:
+    - targets:
+        - "192.168.1.100:10259"
+        - "192.168.1.101:10259"
+        - "192.168.1.102:10259"
+      scheme: https
+      bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+      tlsConfig:
+        insecureSkipVerify: true
