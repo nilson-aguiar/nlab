@@ -3,7 +3,7 @@
 - **Priority**: High
 - **Category**: Observability
 - **Type**: GitOps PR + NixOS Rebuild
-- **Status**: Todo
+- **Status**: Done (2026-12-08)
 - **Related Files**:
   - [k8s/04_monitoring/01_victoriametrics/values.yaml](../k8s/04_monitoring/01_victoriametrics/values.yaml)
   - [k8s/04_monitoring/01_victoriametrics/helmfile.yaml](../k8s/04_monitoring/01_victoriametrics/helmfile.yaml)
@@ -71,3 +71,20 @@ You have a full VictoriaMetrics stack (`vmagent`, `vmsingle`, `vmalert`, `vmaler
 
 - **Alert fatigue**: Tune `group_wait`, `repeat_interval`, and inhibit rules (`Watchdog` / `InfoInhibitor`) right away so you only get actionable notifications.
 - **VictoriaMetrics memory**: Adding Longhorn and ArgoCD metrics increases active series slightly—complete [04-refactor-stash-cronjobs.md](./04-refactor-stash-cronjobs.md) and [06-fix-oomkills-vmsingle-jellyfin.md](./06-fix-oomkills-vmsingle-jellyfin.md) first.
+
+## Resolution (2026-12-08)
+
+- **Alertmanager → Telegram & Grafana integration** (`920d157`):
+  - Configured global `alertmanager.config` routing (`telegram` default, `critical` `4h` repeat, `warning` `12h`, `Watchdog`/`InfoInhibitor`/`severity=~"none|info"` → `blackhole`, 3 inhibition rules) and custom HTML `telegram.tmpl` in [values.yaml](../k8s/04_monitoring/01_victoriametrics/values.yaml), backed by SOPS-encrypted [alertmanager.values.secret.yaml](../k8s/04_monitoring/01_victoriametrics/secrets/alertmanager.values.secret.yaml) wired into [helmfile.yaml](../k8s/04_monitoring/01_victoriametrics/helmfile.yaml).
+  - Enabled `handleGrafanaManagedAlerts: true` on the `Alertmanager` datasource, set `external.grafana.host`, `alertmanager.spec.externalURL`, and `grafana.grafana.ini.server.root_url`, and switched Grafana Alerting Settings (`alertmanagersChoice: external`) so Grafana reads from Alertmanager and routes Grafana-managed alerts through it.
+  - Fixed [alertmanager-ingress.yaml](../k8s/04_monitoring/01_victoriametrics/kustomize/alertmanager-ingress.yaml) (`vmalertmanager-vm-victoria-metrics-k8s-stack:9093`) and added [homelab-vmrules.yaml](../k8s/04_monitoring/01_victoriametrics/kustomize/homelab-vmrules.yaml) (`VMRule/homelab-custom-alerts` covering container OOMKills/restarts, CNPG replication/collector health, Longhorn volume robustness/disk usage/SMART `longhorn_disk_health`, and ArgoCD app health/sync/metrics presence).
+  - Removed ignored legacy `issuerName: letsencrypt-stg` / `issuerKind: ClusterIssuer` keys (operator self-signed CA already `Ready`).
+- **k3s Control-Plane, Longhorn & ArgoCD Metrics** (`920d157`, `024438a`):
+  - Added `--etcd-expose-metrics=true`, `--kube-controller-manager-arg=bind-address=0.0.0.0`, `--kube-scheduler-arg=bind-address=0.0.0.0`, and `--kube-proxy-arg=metrics-bind-address=0.0.0.0` in [nixos/configuration.nix](../nixos/configuration.nix) and rolled out across `homelab-0`, `homelab-1`, and `homelab-2`.
+  - Replaced ArgoCD-excluded `v1/Endpoints` (`argocd-cm` global `resource.exclusions`) with four `VMStaticScrape` CRDs in [k3s-controlplane-scrapes.yaml](../k8s/04_monitoring/01_victoriametrics/kustomize/k3s-controlplane-scrapes.yaml) (`service.enabled: false` + `vmScrape.enabled: false` while keeping `enabled: true` for dashboards/rules).
+  - Enabled `metrics.serviceMonitor.enabled: true` and added `monitoring/vmagent` to `networkPolicies.metricsScrapeSources` in [longhorn.values.yaml](../k8s/02_storage/02_longhorn-storage/longhorn.values.yaml).
+  - Enabled metrics and `ServiceMonitor`s for ArgoCD `controller`, `server`, `repoServer`, and `applicationSet` in [argocd.values.yaml](../k8s/05_cluster-features/05_argo-cd/values/argocd.values.yaml).
+- **Live Verification**:
+  - `victoriametrics`, `argo-cd`, and `longhorn-storage` all `Synced / Healthy` with zero `ExcludedResourceWarning` conditions.
+  - All 22/22 covered `vmagent` targets `up` (`kube-etcd`, `kube-proxy`, `kube-controller-manager`, `kube-scheduler` 3/3 each; `longhorn-prometheus-servicemonitor` 3/3; ArgoCD 4/4; CNPG `postgres` 3/3) and ingesting into `vmsingle`.
+  - All 9 prior control-plane false alarms cleared and `vmalertmanager` Telegram notifications verified succeeding (`alertmanager_notifications_total{integration="telegram"}` = 15, `templateError` = 0, `authError` = 0).
