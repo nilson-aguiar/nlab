@@ -8,6 +8,7 @@ resources:
   - vmagent-ingress.yaml
   - vmsingle-ingress.yaml
   - homelab-vmrules.yaml
+  - k3s-controlplane-scrapes.yaml
 
 configMapGenerator:
   - name: grafana-dashboard-resource-waste
