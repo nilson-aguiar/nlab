@@ -13,7 +13,7 @@ spec:
     - match: Host(`alertmanager.local.naguiar.dev`)
       kind: Rule
       services:
-        - name: vmalert-vm-victoria-metrics-k8s-stack
-          port: 8080
+        - name: vmalertmanager-vm-victoria-metrics-k8s-stack
+          port: 9093
   tls:
     secretName: certificate-tls
