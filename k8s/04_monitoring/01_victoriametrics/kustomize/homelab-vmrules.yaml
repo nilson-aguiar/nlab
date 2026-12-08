@@ -1,0 +1,140 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: homelab-custom-alerts
+  namespace: monitoring
+spec:
+  groups:
+    - name: homelab-workloads
+      rules:
+        - alert: ContainerOOMKilled
+          expr: (increase(kube_pod_container_status_restarts_total[15m]) > 0) and on(namespace, pod, container) (kube_pod_container_status_last_terminated_reason{reason="OOMKilled"} == 1)
+          for: 0m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Container {{ $labels.namespace }}/{{ $labels.pod }} ({{ $labels.container }}) was OOMKilled"
+            description: "Container {{ $labels.container }} in pod {{ $labels.namespace }}/{{ $labels.pod }} restarted after an OOMKill."
+
+        - alert: PodFrequentRestarts
+          expr: increase(kube_pod_container_status_restarts_total[30m]) >= 3
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Pod {{ $labels.namespace }}/{{ $labels.pod }} ({{ $labels.container }}) restarting frequently"
+            description: "Container {{ $labels.container }} in pod {{ $labels.namespace }}/{{ $labels.pod }} has restarted {{ printf \"%.0f\" $value }} times in the last 30 minutes."
+
+    - name: homelab-postgres
+      rules:
+        - alert: CNPGInstanceDown
+          expr: cnpg_collector_up == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "CNPG instance {{ $labels.namespace }}/{{ $labels.pod }} exporter is down"
+            description: "CloudNativePG collector on {{ $labels.namespace }}/{{ $labels.pod }} has been down for 5 minutes."
+
+        - alert: CNPGReplicaWALReceiverDown
+          expr: (cnpg_pg_replication_in_recovery == 1) and on(namespace, pod) (cnpg_pg_replication_is_wal_receiver_up == 0)
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "CNPG replica {{ $labels.namespace }}/{{ $labels.pod }} WAL receiver is disconnected"
+            description: "Standby PostgreSQL instance {{ $labels.namespace }}/{{ $labels.pod }} is not receiving WAL from the primary."
+
+        - alert: CNPGMissingStreamingReplicas
+          expr: (cnpg_pg_replication_streaming_replicas < 2) and on(namespace, pod) (cnpg_pg_replication_in_recovery == 0)
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "CNPG primary {{ $labels.namespace }}/{{ $labels.pod }} has fewer than 2 streaming replicas"
+            description: "Primary PostgreSQL instance {{ $labels.namespace }}/{{ $labels.pod }} currently has {{ printf \"%.0f\" $value }} streaming replicas (expected 2)."
+
+        - alert: CNPGHighReplicationLag
+          expr: cnpg_pg_replication_lag > 30
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "CNPG replica {{ $labels.namespace }}/{{ $labels.pod }} replication lag is {{ printf \"%.1f\" $value }}s"
+            description: "PostgreSQL replication lag on {{ $labels.namespace }}/{{ $labels.pod }} has exceeded 30s for 5 minutes."
+
+    - name: homelab-longhorn
+      rules:
+        - alert: LonghornVolumeFaulted
+          expr: longhorn_volume_robustness{state="faulted"} == 1
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Longhorn volume {{ $labels.pvc_namespace }}/{{ $labels.pvc }} ({{ $labels.volume }}) is Faulted"
+            description: "Longhorn volume {{ $labels.volume }} (PVC {{ $labels.pvc_namespace }}/{{ $labels.pvc }}) is in faulted state."
+
+        - alert: LonghornVolumeDegraded
+          expr: longhorn_volume_robustness{state="degraded"} == 1
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Longhorn volume {{ $labels.pvc_namespace }}/{{ $labels.pvc }} ({{ $labels.volume }}) is Degraded"
+            description: "Longhorn volume {{ $labels.volume }} (PVC {{ $labels.pvc_namespace }}/{{ $labels.pvc }}) has been degraded for 10 minutes."
+
+        - alert: LonghornDiskSpaceWarning
+          expr: longhorn_disk_usage_bytes / (longhorn_disk_capacity_bytes > 0) > 0.85
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Longhorn disk {{ $labels.disk }} on {{ $labels.node }} above 85% usage"
+            description: "Longhorn disk {{ $labels.disk }} on node {{ $labels.node }} is at {{ $value | humanizePercentage }} capacity."
+
+        - alert: LonghornDiskSpaceCritical
+          expr: longhorn_disk_usage_bytes / (longhorn_disk_capacity_bytes > 0) > 0.92
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Longhorn disk {{ $labels.disk }} on {{ $labels.node }} above 92% usage"
+            description: "Longhorn disk {{ $labels.disk }} on node {{ $labels.node }} is critically full at {{ $value | humanizePercentage }} capacity."
+
+        - alert: LonghornDiskUnhealthy
+          expr: longhorn_disk_health == 0
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Longhorn disk {{ $labels.disk }} on {{ $labels.node }} failed SMART health check"
+            description: "Longhorn reported unhealthy SMART disk status (longhorn_disk_health == 0) for {{ $labels.disk }} on node {{ $labels.node }}."
+
+    - name: homelab-argocd
+      rules:
+        - alert: ArgoCDAppDegraded
+          expr: argocd_app_info{health_status=~"Degraded|Missing"} == 1
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "ArgoCD app {{ $labels.name }} is {{ $labels.health_status }}"
+            description: "ArgoCD application {{ $labels.name }} has been in {{ $labels.health_status }} health state for 15 minutes."
+
+        - alert: ArgoCDAppOutOfSync
+          expr: argocd_app_info{sync_status!="Synced"} == 1
+          for: 12h
+          labels:
+            severity: warning
+          annotations:
+            summary: "ArgoCD app {{ $labels.name }} is {{ $labels.sync_status }}"
+            description: "ArgoCD application {{ $labels.name }} has been {{ $labels.sync_status }} for over 12 hours."
+
+        - alert: ArgoCDMetricsMissing
+          expr: absent(argocd_app_info) == 1
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "ArgoCD metrics (argocd_app_info) are missing"
+            description: "No argocd_app_info metrics have been scraped for 15 minutes."

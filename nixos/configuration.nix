@@ -215,6 +215,10 @@ in
 	    "--kubelet-arg=kube-reserved=cpu=200m,memory=500Mi"
 	    "--kubelet-arg=system-reserved=cpu=200m,memory=500Mi"
 	    "--kubelet-arg=eviction-hard=memory.available<200Mi,nodefs.available<10%"
+	    "--etcd-expose-metrics=true"
+	    "--kube-controller-manager-arg=bind-address=0.0.0.0"
+	    "--kube-scheduler-arg=bind-address=0.0.0.0"
+	    "--kube-proxy-arg=metrics-bind-address=0.0.0.0"
     ] ++ (if meta.hostname == "homelab-0" then [
         "--server https://homelab-1:6443" 
     ] else [

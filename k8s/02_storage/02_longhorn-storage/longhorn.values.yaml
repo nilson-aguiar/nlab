@@ -121,7 +121,7 @@ defaultSettings:
 metrics:
   serviceMonitor:
     # -- Setting that allows the creation of a Prometheus ServiceMonitor resource for Longhorn Manager components.
-    enabled: false
+    enabled: true
     # -- Additional labels for the Prometheus ServiceMonitor resource.
     additionalLabels: {}
     # -- Annotations for the Prometheus ServiceMonitor resource.
@@ -138,6 +138,15 @@ metrics:
     # documentation](https://prometheus-operator.dev/docs/api-reference/api/#monitoring.coreos.com/v1.Endpoint) for
     # formatting details.
     metricRelabelings: []
+
+networkPolicies:
+  metricsScrapeSources:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: monitoring
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: vmagent
 
 persistence:
   # -- Setting that allows you to specify the default Longhorn StorageClass.

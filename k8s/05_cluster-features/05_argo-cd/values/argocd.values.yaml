@@ -375,7 +375,7 @@ controller:
     automountServiceAccountToken: true
 
   metrics:
-    enabled: false
+    enabled: true
     scrapeTimeout: ""
     applicationLabels:
       enabled: false
@@ -386,7 +386,7 @@ controller:
       servicePort: 8082
       portName: http-metrics
     serviceMonitor:
-      enabled: false
+      enabled: true
 
     rules:
       enabled: false
@@ -717,9 +717,9 @@ server:
     enabled: false
 
   metrics:
-    enabled: false
+    enabled: true
     serviceMonitor:
-      enabled: false
+      enabled: true
 
   automountServiceAccountToken: true
   serviceAccount:
@@ -875,9 +875,9 @@ repoServer:
     enabled: false
 
   metrics:
-    enabled: false
+    enabled: true
     serviceMonitor:
-      enabled: false
+      enabled: true
   clusterRoleRules:
     enabled: false
 
@@ -901,9 +901,9 @@ applicationSet:
     sizeLimit: "10Gi"
 
   metrics:
-    enabled: false
+    enabled: true
     serviceMonitor:
-      enabled: false
+      enabled: true
 
   automountServiceAccountToken: true
   serviceAccount:

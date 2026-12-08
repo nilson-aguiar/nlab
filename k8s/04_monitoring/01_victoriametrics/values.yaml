@@ -84,15 +84,60 @@ kubelet:
 
 kubeProxy:
   enabled: true
+  endpoints:
+    - 192.168.1.100
+    - 192.168.1.101
+    - 192.168.1.102
+  vmScrape:
+    spec:
+      endpoints:
+        - port: http-metrics
+          scheme: http
 
 kubeControllerManager:
   enabled: true
+  endpoints:
+    - 192.168.1.100
+    - 192.168.1.101
+    - 192.168.1.102
+  vmScrape:
+    spec:
+      endpoints:
+        - bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+          port: http-metrics
+          scheme: https
+          tlsConfig:
+            insecureSkipVerify: true
 
 kubeEtcd:
   enabled: true
+  endpoints:
+    - 192.168.1.100
+    - 192.168.1.101
+    - 192.168.1.102
+  service:
+    port: 2381
+    targetPort: 2381
+  vmScrape:
+    spec:
+      endpoints:
+        - port: http-metrics
+          scheme: http
 
 kubeScheduler:
   enabled: true
+  endpoints:
+    - 192.168.1.100
+    - 192.168.1.101
+    - 192.168.1.102
+  vmScrape:
+    spec:
+      endpoints:
+        - bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+          port: http-metrics
+          scheme: https
+          tlsConfig:
+            insecureSkipVerify: true
 
 kubeStateMetrics:
   enabled: true
@@ -142,6 +187,99 @@ defaultRules:
     vm-health:
       enabled: true
 
+external:
+  grafana:
+    host: "https://grafana.local.naguiar.dev"
+
+alertmanager:
+  spec:
+    externalURL: "https://alertmanager.local.naguiar.dev"
+  config:
+    route:
+      receiver: "telegram"
+      group_by: ["alertname", "namespace", "severity"]
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 12h
+      routes:
+        - matchers:
+            - alertname=~"Watchdog|InfoInhibitor"
+          receiver: "blackhole"
+        - matchers:
+            - severity=~"none|info"
+          receiver: "blackhole"
+        - matchers:
+            - severity="critical"
+          receiver: "telegram"
+          repeat_interval: 4h
+    inhibit_rules:
+      - source_matchers:
+          - severity="critical"
+        target_matchers:
+          - severity=~"warning|info"
+        equal:
+          - namespace
+          - alertname
+      - source_matchers:
+          - severity="warning"
+        target_matchers:
+          - severity="info"
+        equal:
+          - namespace
+          - alertname
+      - source_matchers:
+          - alertname="InfoInhibitor"
+        target_matchers:
+          - severity="info"
+        equal:
+          - namespace
+  templateFiles:
+    telegram.tmpl: |-
+      {{ define "telegram.message" -}}
+      {{- if gt (len .Alerts.Firing) 0 -}}
+      {{- if eq .CommonLabels.severity "critical" }}🔥{{ else if eq .CommonLabels.severity "warning" }}⚠️{{ else }}🔔{{ end }} <b>FIRING ({{ len .Alerts.Firing }}) — {{ .CommonLabels.alertname }}</b>
+      {{- range .Alerts.Firing }}
+      {{ if .Labels.severity }}
+      <b>Severity:</b> <code>{{ .Labels.severity }}</code>{{ end }}
+      {{- if .Labels.namespace }}
+      <b>Namespace:</b> <code>{{ .Labels.namespace }}</code>{{ end }}
+      {{- if .Labels.pod }}
+      <b>Pod:</b> <code>{{ .Labels.pod }}</code>
+      {{- else if .Labels.node }}
+      <b>Node:</b> <code>{{ .Labels.node }}</code>
+      {{- else if .Labels.instance }}
+      <b>Instance:</b> <code>{{ .Labels.instance }}</code>{{ end }}
+      {{- if .Annotations.summary }}
+      <b>Summary:</b> {{ .Annotations.summary }}{{ end }}
+      {{- if .Annotations.description }}
+      <b>Details:</b> {{ .Annotations.description }}{{ end }}
+      {{- if or .GeneratorURL .Annotations.dashboard .Annotations.runbook_url }}
+      {{ if .GeneratorURL }}<a href="{{ .GeneratorURL }}">Explore</a>{{ end }}{{ if .Annotations.dashboard }}{{ if .GeneratorURL }} · {{ end }}<a href="{{ .Annotations.dashboard }}">Dashboard</a>{{ end }}{{ if .Annotations.runbook_url }}{{ if or .GeneratorURL .Annotations.dashboard }} · {{ end }}<a href="{{ .Annotations.runbook_url }}">Runbook</a>{{ end }}{{ end }}
+      {{- end }}
+      {{- end -}}
+      {{- if gt (len .Alerts.Resolved) 0 -}}
+      {{- if gt (len .Alerts.Firing) 0 }}
+
+      {{ end -}}
+      ✅ <b>RESOLVED ({{ len .Alerts.Resolved }}) — {{ .CommonLabels.alertname }}</b>
+      {{- range .Alerts.Resolved }}
+      • <code>{{ .Labels.alertname }}</code>{{- if .Labels.namespace }} ({{ .Labels.namespace }}{{- if .Labels.pod }}/{{ .Labels.pod }}{{- end }}){{- else if .Labels.node }} ({{ .Labels.node }}){{- end }}{{- if .Annotations.summary }}: {{ .Annotations.summary }}{{- end }}
+      {{- end }}
+      {{- end }}
+
+      <a href="https://grafana.local.naguiar.dev/alerting/silences?alertmanager=Alertmanager">Silence in Grafana</a> · <a href="https://alertmanager.local.naguiar.dev">Alertmanager</a>
+      {{- end }}
+
+defaultDatasources:
+  alertmanager:
+    datasources:
+      - name: Alertmanager
+        access: proxy
+        uid: Alertmanager
+        jsonData:
+          implementation: prometheus
+          handleGrafanaManagedAlerts: true
+
 grafana:
   enabled: true
   deploymentStrategy:
@@ -152,6 +290,8 @@ grafana:
   grafana.ini:
     plugins:
       allow_loading_unsigned_plugins: victoriametrics-metrics-datasource,victoriametrics-logs-datasource
+    server:
+      root_url: https://grafana.local.naguiar.dev
 
   persistence:
     enabled: true
@@ -228,8 +368,6 @@ victoria-metrics-operator:
   admissionWebhooks:
     certManager:
       enabled: true
-      issuerName: letsencrypt-stg
-      issuerKind: ClusterIssuer
 
 kube-state-metrics:
   resources:

@@ -15,6 +15,7 @@ releases:
       - ./values.yaml
     secrets:
       - ./secrets/vm.values.secret.yaml
+      - ./secrets/alertmanager.values.secret.yaml
 #    diff:
 #      suppress:
 #        - kind: PersistentVolumeClaim
