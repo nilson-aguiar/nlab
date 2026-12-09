@@ -78,7 +78,7 @@ spec:
             requests:
               memory: "1Gi"
             limits:
-              memory: "3Gi"
+              memory: "2Gi"
           livenessProbe:
             tcpSocket:
               port: 8123
