@@ -114,7 +114,7 @@ spec:
             - name: PGID
               value: "0"
             - name: DEFAULT_WORKSPACE
-              value: /config
+              value: /ha-config
           envFrom:
             - configMapRef:
                 name: home-assistant-env
@@ -124,6 +124,8 @@ spec:
               protocol: TCP
           volumeMounts:
             - mountPath: /config
+              name: code-server-data
+            - mountPath: /ha-config
               name: ha-config-data
 #            - mountPath: /media
 #              name: media-volume
@@ -136,6 +138,9 @@ spec:
         - name: ha-config-data
           persistentVolumeClaim:
             claimName: home-assistant-data
+        - name: code-server-data
+          persistentVolumeClaim:
+            claimName: code-server-data
         - name: d-bus
           hostPath:
             path: /run/dbus
