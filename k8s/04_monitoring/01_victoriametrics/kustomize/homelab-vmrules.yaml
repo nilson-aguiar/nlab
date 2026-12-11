@@ -63,6 +63,42 @@ spec:
             summary: "CNPG replica {{ $labels.namespace }}/{{ $labels.pod }} replication lag is {{ printf \"%.1f\" $value }}s"
             description: "PostgreSQL replication lag on {{ $labels.namespace }}/{{ $labels.pod }} has exceeded 30s for 5 minutes."
 
+        - alert: CNPGBackupFailed
+          expr: (cnpg_collector_last_failed_backup_timestamp > cnpg_collector_last_available_backup_timestamp) and on(namespace, pod) (cnpg_pg_replication_in_recovery == 0)
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "CNPG backup failed on {{ $labels.namespace }}/{{ $labels.pod }}"
+            description: "The most recent CloudNativePG backup on primary {{ $labels.namespace }}/{{ $labels.pod }} failed."
+
+        - alert: CNPGBackupStale
+          expr: ((time() - cnpg_collector_last_available_backup_timestamp) > 129600) and on(namespace, pod) (cnpg_pg_replication_in_recovery == 0)
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "CNPG has no successful backup in over 36 hours"
+            description: "Primary {{ $labels.namespace }}/{{ $labels.pod }} has not recorded a successful backup in {{ $value | humanizeDuration }}."
+
+        - alert: CNPGHighConnectionUsage
+          expr: (sum by (namespace, pod) (cnpg_backends_total) / on(namespace, pod) cnpg_pg_settings_setting{name="max_connections"}) > 0.8
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "CNPG {{ $labels.namespace }}/{{ $labels.pod }} connection usage above 80%"
+            description: "PostgreSQL instance {{ $labels.namespace }}/{{ $labels.pod }} is using {{ $value | humanizePercentage }} of max_connections."
+
+        - alert: CNPGHighTempSpillRate
+          expr: sum by (namespace, pod, datname) (rate(cnpg_pg_stat_database_temp_bytes[15m])) > 262144
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "CNPG high temp-file spill rate on {{ $labels.datname }}"
+            description: "Database {{ $labels.datname }} on {{ $labels.namespace }}/{{ $labels.pod }} is writing {{ $value | humanize1024 }}B/s of temporary files for over 30 minutes."
+
     - name: homelab-longhorn
       rules:
         - alert: LonghornVolumeFaulted

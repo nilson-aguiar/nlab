@@ -11,7 +11,7 @@ spec:
       reflector.v1.k8s.emberstack.com/reflection-auto-namespaces: "n8n,media-flix,affine,vaultwarden,nbot,home-assistant,monitoring,paperless,linkwarden,gaming"
 
   instances: 3
-  imageName: ghcr.io/cloudnative-pg/postgresql:17
+  imageName: ghcr.io/cloudnative-pg/postgresql:17-minimal-trixie
   affinity:
     nodeAffinity:
       requiredDuringSchedulingIgnoredDuringExecution:
@@ -38,11 +38,17 @@ spec:
     shared_preload_libraries:
       - "pg_stat_statements"
     parameters:
-      max_connections: "400"
-      shared_buffers: 256MB
+      max_connections: "200"
+      shared_buffers: 512MB
+      effective_cache_size: 1536MB
+      work_mem: 16MB
+      maintenance_work_mem: 128MB
+      wal_buffers: 16MB
+      random_page_cost: "1.1"
+      effective_io_concurrency: "200"
       max_slot_wal_keep_size: 5GB
-      pg_stat_statements.max: "10000"
-      pg_stat_statements.track: "all"
+      pg_stat_statements.max: "5000"
+      pg_stat_statements.track: "top"
   managed:
     roles:
       - name: app
