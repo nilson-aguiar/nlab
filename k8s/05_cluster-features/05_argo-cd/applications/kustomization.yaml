@@ -9,6 +9,7 @@ resources:
   - coredns.yaml
   - database.yaml
   - home-assistant.yaml
+  - intel-gpu-plugin.yaml
   - longhorn-storage.yaml
   - media-flix.yaml
   - n8n.yaml

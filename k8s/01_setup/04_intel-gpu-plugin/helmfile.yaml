@@ -1,0 +1,4 @@
+releases:
+  - name: intel-gpu-plugin
+    namespace: kube-system
+    chart: ./kustomize
