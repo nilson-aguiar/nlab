@@ -11,7 +11,7 @@ spec:
       reflector.v1.k8s.emberstack.com/reflection-auto-namespaces: "n8n,media-flix,affine,vaultwarden,nbot,home-assistant,monitoring,paperless,linkwarden,gaming"
 
   instances: 3
-  imageName: ghcr.io/cloudnative-pg/postgresql:17-minimal-trixie
+  imageName: ghcr.io/cloudnative-pg/postgresql:17
   affinity:
     nodeAffinity:
       requiredDuringSchedulingIgnoredDuringExecution:
