@@ -138,3 +138,41 @@ spec:
           annotations:
             summary: "ArgoCD metrics (argocd_app_info) are missing"
             description: "No argocd_app_info metrics have been scraped for 15 minutes."
+
+    - name: homelab-node-hardware
+      rules:
+        - alert: NodeCPUTemperatureWarning
+          expr: max by (node, instance) (label_replace(max by (instance) (node_hwmon_temp_celsius{job="node-exporter", chip=~"platform_coretemp_.*"}) * on(instance) group_left(nodename) max by (instance, nodename) (node_uname_info{job="node-exporter"}), "node", "$1", "nodename", "(.*)")) > 80
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Node {{ $labels.node }} CPU temperature is {{ printf \"%.1f\" $value }}°C"
+            description: "Highest CPU core/package temperature on {{ $labels.node }} ({{ $labels.instance }}) has exceeded 80°C for 5 minutes (current: {{ printf \"%.1f\" $value }}°C, hardware crit: 100°C)."
+
+        - alert: NodeCPUTemperatureCritical
+          expr: max by (node, instance) (label_replace(max by (instance) (node_hwmon_temp_celsius{job="node-exporter", chip=~"platform_coretemp_.*"}) * on(instance) group_left(nodename) max by (instance, nodename) (node_uname_info{job="node-exporter"}), "node", "$1", "nodename", "(.*)")) > 90
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Node {{ $labels.node }} CPU temperature is critically high ({{ printf \"%.1f\" $value }}°C)"
+            description: "Highest CPU core/package temperature on {{ $labels.node }} ({{ $labels.instance }}) has exceeded 90°C for 2 minutes (current: {{ printf \"%.1f\" $value }}°C, hardware crit: 100°C)."
+
+        - alert: NodeNVMeTemperatureWarning
+          expr: max by (node, instance, chip) (label_replace(max by (instance, chip) (node_hwmon_temp_celsius{job="node-exporter", chip=~"nvme_.*"}) * on(instance) group_left(nodename) max by (instance, nodename) (node_uname_info{job="node-exporter"}), "node", "$1", "nodename", "(.*)")) > 65
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Node {{ $labels.node }} NVMe ({{ $labels.chip }}) temperature is {{ printf \"%.1f\" $value }}°C"
+            description: "NVMe drive {{ $labels.chip }} on {{ $labels.node }} ({{ $labels.instance }}) has exceeded 65°C for 5 minutes (current: {{ printf \"%.1f\" $value }}°C, hardware crit: 84.85°C)."
+
+        - alert: NodeNVMeTemperatureCritical
+          expr: max by (node, instance, chip) (label_replace(max by (instance, chip) (node_hwmon_temp_celsius{job="node-exporter", chip=~"nvme_.*"}) * on(instance) group_left(nodename) max by (instance, nodename) (node_uname_info{job="node-exporter"}), "node", "$1", "nodename", "(.*)")) > 75
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Node {{ $labels.node }} NVMe ({{ $labels.chip }}) temperature is critically high ({{ printf \"%.1f\" $value }}°C)"
+            description: "NVMe drive {{ $labels.chip }} on {{ $labels.node }} ({{ $labels.instance }}) has exceeded 75°C for 2 minutes (current: {{ printf \"%.1f\" $value }}°C, hardware crit: 84.85°C)."
