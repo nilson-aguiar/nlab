@@ -1,0 +1,35 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: homelab-argocd-alerts
+  namespace: monitoring
+spec:
+  groups:
+    - name: homelab-argocd
+      rules:
+        - alert: ArgoCDAppDegraded
+          expr: argocd_app_info{health_status=~"Degraded|Missing"} == 1
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "ArgoCD app {{ $labels.name }} is {{ $labels.health_status }}"
+            description: "ArgoCD application {{ $labels.name }} has been in {{ $labels.health_status }} health state for 15 minutes."
+
+        - alert: ArgoCDAppOutOfSync
+          expr: argocd_app_info{sync_status!="Synced"} == 1
+          for: 12h
+          labels:
+            severity: warning
+          annotations:
+            summary: "ArgoCD app {{ $labels.name }} is {{ $labels.sync_status }}"
+            description: "ArgoCD application {{ $labels.name }} has been {{ $labels.sync_status }} for over 12 hours."
+
+        - alert: ArgoCDMetricsMissing
+          expr: absent(argocd_app_info) == 1
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "ArgoCD metrics (argocd_app_info) are missing"
+            description: "No argocd_app_info metrics have been scraped for 15 minutes."
