@@ -8,4 +8,5 @@ resources:
   - scheduled-backup.yaml
   - service.yaml
   - superuser-secret.yaml
+  - vmrule.yaml
 

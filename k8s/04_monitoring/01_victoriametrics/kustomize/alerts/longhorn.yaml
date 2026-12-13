@@ -1,0 +1,53 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: homelab-longhorn-alerts
+  namespace: monitoring
+spec:
+  groups:
+    - name: homelab-longhorn
+      rules:
+        - alert: LonghornVolumeFaulted
+          expr: longhorn_volume_robustness{state="faulted"} == 1
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Longhorn volume {{ $labels.pvc_namespace }}/{{ $labels.pvc }} ({{ $labels.volume }}) is Faulted"
+            description: "Longhorn volume {{ $labels.volume }} (PVC {{ $labels.pvc_namespace }}/{{ $labels.pvc }}) is in faulted state."
+
+        - alert: LonghornVolumeDegraded
+          expr: longhorn_volume_robustness{state="degraded"} == 1
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Longhorn volume {{ $labels.pvc_namespace }}/{{ $labels.pvc }} ({{ $labels.volume }}) is Degraded"
+            description: "Longhorn volume {{ $labels.volume }} (PVC {{ $labels.pvc_namespace }}/{{ $labels.pvc }}) has been degraded for 10 minutes."
+
+        - alert: LonghornDiskSpaceWarning
+          expr: longhorn_disk_usage_bytes / (longhorn_disk_capacity_bytes > 0) > 0.85
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Longhorn disk {{ $labels.disk }} on {{ $labels.node }} above 85% usage"
+            description: "Longhorn disk {{ $labels.disk }} on node {{ $labels.node }} is at {{ $value | humanizePercentage }} capacity."
+
+        - alert: LonghornDiskSpaceCritical
+          expr: longhorn_disk_usage_bytes / (longhorn_disk_capacity_bytes > 0) > 0.92
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Longhorn disk {{ $labels.disk }} on {{ $labels.node }} above 92% usage"
+            description: "Longhorn disk {{ $labels.disk }} on node {{ $labels.node }} is critically full at {{ $value | humanizePercentage }} capacity."
+
+        - alert: LonghornDiskUnhealthy
+          expr: longhorn_disk_health == 0
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Longhorn disk {{ $labels.disk }} on {{ $labels.node }} failed SMART health check"
+            description: "Longhorn reported unhealthy SMART disk status (longhorn_disk_health == 0) for {{ $labels.disk }} on node {{ $labels.node }}."

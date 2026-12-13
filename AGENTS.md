@@ -110,6 +110,10 @@ Each application directory typically contains:
     *   Applications connecting to the shared CloudNativePG cluster should use the initContainer `ghcr.io/home-operations/postgres-init:18` to provision the database and user.
     *   The `postgres-superuser` secret is mirrored by Emberstack Reflector. Ensure the target namespace is listed in `spec.inheritedMetadata.annotations` (`reflector.v1.k8s.emberstack.com/reflection-allowed-namespaces` and `reflection-auto-namespaces`) in `k8s/05_cluster-features/01_database/postgres-cluster/cluster.yaml`.
     *   Inject `RECORDER_DB_URL` or `DATABASE_URL` via environment variables from the application secret.
+13. **Alerting Rules (`VMRule`) — Hybrid Placement**:
+    *   `VMAlert` discovers `VMRule` resources across all namespaces (`selectAllByDefault: true`). See [docs/alerting_architecture.md](docs/alerting_architecture.md) for the full architectural decision and examples.
+    *   **Co-locate** application/service alerts in the app's own directory and namespace (`vmrule.yaml` in Kustomize or `rawResources` in `bjw-s/app-template`) when the app deploys after `04_monitoring` and uses ArgoCD automated sync (e.g., `k8s/05_cluster-features/01_database/postgres-cluster/vmrule.yaml`).
+    *   **Centralize** cluster-wide, pre-monitoring/manual-sync (Longhorn), and GitOps self-monitoring (ArgoCD) alerts split by domain under `k8s/04_monitoring/01_victoriametrics/kustomize/alerts/`.
 
 ## Workflow Summary
 
