@@ -99,6 +99,96 @@ spec:
             summary: "CNPG high temp-file spill rate on {{ $labels.datname }}"
             description: "Database {{ $labels.datname }} on {{ $labels.namespace }}/{{ $labels.pod }} is writing {{ $value | humanize1024 }}B/s of temporary files for over 30 minutes."
 
+        - alert: CNPGSustainedHotQuery
+          expr: sum by (datname, queryid, query) (rate(cnpg_pg_stat_statements_total_exec_time_ms[30m])) > 5
+          for: 2h
+          labels:
+            severity: warning
+          annotations:
+            summary: "CNPG sustained hot query on {{ $labels.datname }} ({{ printf \"%.1f\" $value }} ms/s)"
+            description: "Query {{ $labels.queryid }} on database {{ $labels.datname }} has consumed {{ printf \"%.1f\" $value }} ms/s of DB time for over 2 hours: {{ $labels.query }}"
+
+        - alert: CNPGHighDatabaseQueryLoad
+          expr: sum by (datname) (rate(cnpg_pg_stat_statements_total_exec_time_ms[15m])) > 100
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "CNPG high total query load on {{ $labels.datname }} ({{ printf \"%.0f\" $value }} ms/s)"
+            description: "Database {{ $labels.datname }} has consumed {{ printf \"%.0f\" $value }} ms/s (>10% of a CPU core) of query execution time for 30 minutes."
+
+        - alert: CNPGHighCPUUsage
+          expr: max by (namespace, pod, container) (rate(container_cpu_usage_seconds_total{namespace="cloudnative-pg", container="postgres", metrics_path="/metrics/cadvisor"}[15m])) > 0.5
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "CNPG {{ $labels.namespace }}/{{ $labels.pod }} high CPU usage ({{ printf \"%.2f\" $value }} cores)"
+            description: "PostgreSQL pod {{ $labels.namespace }}/{{ $labels.pod }} has sustained CPU usage above 500m ({{ printf \"%.2f\" $value }} cores) for 15 minutes."
+
+        - alert: CNPGHighMemoryUsage
+          expr: (max by (namespace, pod, container) (container_memory_working_set_bytes{namespace="cloudnative-pg", container="postgres", metrics_path="/metrics/cadvisor"}) / max by (namespace, pod, container) (kube_pod_container_resource_limits{namespace="cloudnative-pg", container="postgres", resource="memory"})) > 0.85
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "CNPG {{ $labels.namespace }}/{{ $labels.pod }} memory usage above 85%"
+            description: "PostgreSQL pod {{ $labels.namespace }}/{{ $labels.pod }} is at {{ $value | humanizePercentage }} of its memory limit for 15 minutes."
+
+        - alert: CNPGHighPVCUsage
+          expr: (max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_used_bytes{namespace="cloudnative-pg"}) / max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_capacity_bytes{namespace="cloudnative-pg"})) > 0.80
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "CNPG PVC {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} usage above 80%"
+            description: "PostgreSQL PVC {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} is at {{ $value | humanizePercentage }} capacity."
+
+        - alert: CNPGHighWALGenerationRate
+          expr: max by (namespace, pod) (rate(cnpg_collector_wal_bytes[15m])) > 2097152
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "CNPG {{ $labels.namespace }}/{{ $labels.pod }} high WAL write rate ({{ $value | humanize1024 }}B/s)"
+            description: "PostgreSQL instance {{ $labels.namespace }}/{{ $labels.pod }} has generated more than 2 MiB/s of WAL ({{ $value | humanize1024 }}B/s) for 30 minutes."
+
+        - alert: CNPGLowCacheHitRatio
+          expr: (sum by (namespace, pod, datname) (rate(cnpg_pg_stat_database_blks_hit{datname!=""}[15m])) / clamp_min(sum by (namespace, pod, datname) (rate(cnpg_pg_stat_database_blks_hit{datname!=""}[15m]) + rate(cnpg_pg_stat_database_blks_read{datname!=""}[15m])), 1)) < 0.95 and sum by (namespace, pod, datname) (rate(cnpg_pg_stat_database_blks_read{datname!=""}[15m])) > 50
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "CNPG low cache hit ratio on {{ $labels.datname }} ({{ $value | humanizePercentage }})"
+            description: "Database {{ $labels.datname }} on {{ $labels.namespace }}/{{ $labels.pod }} has a buffer cache hit ratio of {{ $value | humanizePercentage }} while reading >50 blocks/s from disk."
+
+        - alert: CNPGLongRunningTransaction
+          expr: max by (namespace, pod, datname, usename, state) (cnpg_backends_max_tx_duration_seconds{state=~"active|idle in transaction.*"}) > 600
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "CNPG long-running transaction on {{ $labels.datname }} ({{ $value | humanizeDuration }})"
+            description: "Session ({{ $labels.usename }}, {{ $labels.state }}) on {{ $labels.namespace }}/{{ $labels.pod }}/{{ $labels.datname }} has held a transaction open for {{ $value | humanizeDuration }}."
+
+        - alert: CNPGBlockedQueries
+          expr: max by (namespace, pod) (cnpg_backends_waiting_total) > 3
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "CNPG {{ $labels.namespace }}/{{ $labels.pod }} has {{ printf \"%.0f\" $value }} blocked queries"
+            description: "PostgreSQL instance {{ $labels.namespace }}/{{ $labels.pod }} has had more than 3 queries waiting on locks for 5 minutes."
+
+        - alert: CNPGDeadlocksDetected
+          expr: sum by (namespace, pod, datname) (increase(cnpg_pg_stat_database_deadlocks{datname!=""}[15m])) > 0
+          for: 0m
+          labels:
+            severity: warning
+          annotations:
+            summary: "CNPG deadlock detected on {{ $labels.datname }}"
+            description: "Database {{ $labels.datname }} on {{ $labels.namespace }}/{{ $labels.pod }} recorded {{ printf \"%.0f\" $value }} deadlock(s) in the last 15 minutes."
+
     - name: homelab-longhorn
       rules:
         - alert: LonghornVolumeFaulted
