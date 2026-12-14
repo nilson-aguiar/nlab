@@ -1,6 +1,9 @@
 repositories:
   - name: vm
     url: https://victoriametrics.github.io/helm-charts/
+  - name: bjw-s
+    url: ghcr.io/bjw-s-labs/helm
+    oci: true
 
 releases:
 
@@ -26,3 +29,10 @@ releases:
   - name: vm-ingress
     namespace: monitoring
     chart: ./kustomize
+
+  - name: karma
+    namespace: monitoring
+    chart: bjw-s/app-template
+    version: 5.0.1
+    values:
+      - ./karma.values.yaml

@@ -242,7 +242,7 @@ alertmanager:
       {{- end }}
       {{- end }}
 
-      <a href="https://grafana.local.naguiar.dev/alerting/silences?alertmanager=Alertmanager">Silence in Grafana</a> · <a href="https://alertmanager.local.naguiar.dev">Alertmanager</a>
+      <a href="https://alerts.local.naguiar.dev">Karma</a> · <a href="https://grafana.local.naguiar.dev/alerting/silences?alertmanager=Alertmanager">Grafana</a> · <a href="https://alertmanager.local.naguiar.dev">Alertmanager</a>
       {{- end }}
 
 defaultDatasources:
