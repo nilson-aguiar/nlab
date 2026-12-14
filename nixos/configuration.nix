@@ -177,11 +177,20 @@ in
     #useXkbConfig = true; # use xkb.options in tty.
   };
 
-  # Fixes for longhorn & static pods
+  # Fixes for longhorn, static pods, and etcd Btrfs NOCOW
   systemd.tmpfiles.rules = [
     "L+ /usr/local/bin - - - - /run/current-system/sw/bin/"
     "d /var/lib/rancher/k3s/agent/pod-manifests 0755 root root -"
     "C+ /var/lib/rancher/k3s/agent/pod-manifests/kube-vip.yaml 0644 root root - ${kubeVipManifest}"
+    # Disable Btrfs CoW (+C) for etcd data directory to reduce write amplification
+    # and commit/fsync latency on DRAM-less QLC NVMe SSDs.
+    # Non-recursive 'h' (same pattern as systemd's journal-nocow.conf) avoids EINVAL
+    # on existing non-empty files and avoids pre-creating member/ on fresh nodes.
+    "d /var/lib/rancher/k3s/server/db/etcd 0700 root root -"
+    "h /var/lib/rancher/k3s/server/db/etcd - - - - +C"
+    "h /var/lib/rancher/k3s/server/db/etcd/member - - - - +C"
+    "h /var/lib/rancher/k3s/server/db/etcd/member/snap - - - - +C"
+    "h /var/lib/rancher/k3s/server/db/etcd/member/wal - - - - +C"
   ];
 
   # Ensure kube-vip static pod is updated on every nixos-rebuild switch
@@ -235,6 +244,11 @@ in
     name = "iqn.2016-04.com.open-iscsi:${meta.hostname}";
   };
 
+  # Btrfs filesystems (/ and /data) already mount with discard=async by default on modern kernels.
+  # Weekly synchronous fstrim saturates the DRAM-less QLC NVMe (Crucial P3 Plus) for 30-80 min,
+  # causing etcd fdatasync/commit spikes, k3s leader-election loss, and Longhorn rebuild storms.
+  services.fstrim.enable = false;
+
   # Enable CUPS to print documents.
   # services.printing.enable = true;
 
@@ -280,6 +294,7 @@ in
      sops
      age
      intel-gpu-tools
+     e2fsprogs
   ];
 
   environment.etc = {
