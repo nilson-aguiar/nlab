@@ -33,6 +33,6 @@ releases:
   - name: karma
     namespace: monitoring
     chart: bjw-s/app-template
-    version: 5.0.1
+    version: 5.4.0
     values:
       - ./karma.values.yaml
