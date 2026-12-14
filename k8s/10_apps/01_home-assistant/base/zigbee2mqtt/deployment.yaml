@@ -3,6 +3,8 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: zigbee2mqtt
+  annotations:
+    reloader.stakater.com/auto: "true"
   labels:
     app: zigbee2mqtt
 spec:

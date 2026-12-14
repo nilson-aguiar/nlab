@@ -10,6 +10,8 @@ controllers:
   main:
     strategy: Recreate
     replicas: 1
+    annotations:
+      reloader.stakater.com/auto: "true"
     initContainers:
       init-db:
         image:
