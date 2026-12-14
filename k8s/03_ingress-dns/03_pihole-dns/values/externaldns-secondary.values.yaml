@@ -23,6 +23,8 @@ serviceAccount:
 controllers:
   main:
     strategy: Recreate
+    annotations:
+      reloader.stakater.com/auto: "true"
     serviceAccount:
       name: external-dns
     containers:

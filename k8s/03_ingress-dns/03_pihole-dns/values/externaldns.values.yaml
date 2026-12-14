@@ -2,6 +2,9 @@ serviceAccount:
   create: true
   name: external-dns
 
+deploymentAnnotations:
+  reloader.stakater.com/auto: "true"
+
 sources:
   - service
   - ingress
