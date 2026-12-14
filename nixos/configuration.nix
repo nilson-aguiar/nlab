@@ -308,6 +308,10 @@ in
     vim = "nvim";
   };
 
+  # Install terminfo definitions for modern terminal emulators (Ghostty, Kitty,
+  # Alacritty, WezTerm, Foot, tmux, etc.) system-wide for SSH sessions.
+  environment.enableAllTerminfo = true;
+
 
   # Some programs need SUID wrappers, can be configured further or are
   # started in user sessions.
