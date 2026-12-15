@@ -32,4 +32,5 @@ certificate:
       - linkwarden
       - gaming
       - will-be-done
+      - netalertx
     autoNamespaces: *namespaces

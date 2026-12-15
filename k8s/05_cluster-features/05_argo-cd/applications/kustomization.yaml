@@ -34,4 +34,5 @@ resources:
   - linkwarden.yaml
   - gaming.yaml
   - will-be-done.yaml
+  - netalertx.yaml
   - reloader.yaml
