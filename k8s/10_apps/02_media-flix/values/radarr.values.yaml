@@ -61,7 +61,7 @@ controllers:
               periodSeconds: 5
         resources:
           requests:
-            cpu: 100m
+            cpu: 25m
           limits:
             memory: 512Mi
         ports:

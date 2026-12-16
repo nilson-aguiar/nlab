@@ -32,7 +32,7 @@ controllers:
           PORT: 5055
         resources:
           requests:
-            cpu: 100m
+            cpu: 25m
             memory: 128Mi
           limits:
             memory: 512Mi

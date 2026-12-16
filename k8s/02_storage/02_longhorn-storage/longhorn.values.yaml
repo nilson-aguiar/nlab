@@ -101,7 +101,8 @@ defaultSettings:
   # Prevents CSI VolumeSnapshot (type: bak) backups from leaving temporary local snapshots behind on strict-local volumes.
   autoCleanupSnapshotAfterOnDemandBackupCompleted: "true"
   # -- Maximum number of engines that are allowed to concurrently upgrade on each node after Longhorn Manager is upgraded. When the value is "0", Longhorn does not automatically upgrade volume engines to the new default engine image version.
-  concurrentAutomaticEngineUpgradePerNodeLimit: ~
+  # Throttled to 1 per node to auto-retire stale instance managers after upgrades without saturating node I/O.
+  concurrentAutomaticEngineUpgradePerNodeLimit: 1
   # -- Number of minutes that Longhorn waits before cleaning up the backing image file when no replicas in the disk are using it.
   backingImageCleanupWaitInterval: ~
   # -- Number of seconds that Longhorn waits before downloading a backing image file again when the status of all image disk files changes to "failed" or "unknown".
