@@ -62,7 +62,7 @@ spec:
           - pg_monitor
   resources:
     requests:
-      cpu: 500m
+      cpu: 200m
     limits:
       memory: 2Gi
   monitoring:

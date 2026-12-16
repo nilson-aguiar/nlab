@@ -350,7 +350,7 @@ controller:
       cpu: 1
       memory: 2Gi
     requests:
-      cpu: 250m
+      cpu: 150m
       memory: 256Mi
 
   # Application controller container ports
@@ -560,7 +560,7 @@ redis:
       cpu: 200m
       memory: 128Mi
     requests:
-      cpu: 100m
+      cpu: 50m
       memory: 64Mi
 
   securityContext:
@@ -704,7 +704,7 @@ server:
       cpu: 100m
       memory: 256Mi
     requests:
-      cpu: 50m
+      cpu: 25m
       memory: 256Mi
 
   containerSecurityContext:
@@ -856,7 +856,7 @@ repoServer:
     limits:
       memory: 512Mi
     requests:
-      cpu: 200m
+      cpu: 50m
       memory: 512Mi
 
   livenessProbe:
@@ -924,7 +924,7 @@ applicationSet:
        cpu: 100m
        memory: 128Mi
      requests:
-       cpu: 100m
+       cpu: 25m
        memory: 128Mi
 
   containerSecurityContext:
