@@ -10,6 +10,7 @@ resources:
   - alerts/argocd.yaml
   - alerts/longhorn.yaml
   - alerts/node-hardware.yaml
+  - alerts/node-io.yaml
   - alerts/workloads.yaml
   - k3s-controlplane-scrapes.yaml
 
@@ -53,6 +54,13 @@ configMapGenerator:
     namespace: monitoring
     files:
       - ../dashboards/postgres-query-insights.json
+    options:
+      labels:
+        grafana_dashboard: "1"
+  - name: grafana-dashboard-node-disk-iops
+    namespace: monitoring
+    files:
+      - ../dashboards/node-disk-iops.json
     options:
       labels:
         grafana_dashboard: "1"
