@@ -63,6 +63,8 @@
                 type = "btrfs";
                 extraArgs = [ "-f" ]; # Override existing partition
                 mountpoint = "/data";
+                # Prevent a dead or missing secondary SATA SSD from dropping the node into emergency mode on boot.
+                mountOptions = [ "nofail" "x-systemd.device-timeout=10s" ];
               };
             };
           };
