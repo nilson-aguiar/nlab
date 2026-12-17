@@ -34,8 +34,8 @@ ownfoil:
 
 ingressRoute:
   annotations:
-    external-dns.alpha.kubernetes.io/target: 192.168.1.200
-    kubernetes.io/ingress.class: traefik-external
+    external-dns.kubernetes.io/target: 192.168.1.200
+  ingressClassName: traefik-external
   enabled: true
   hostName: tinfoil
   hostSuffix: local.naguiar.dev

@@ -41,6 +41,7 @@ ownfoil:
 # values override
 ingressRoute:
   annotations: {}
+  ingressClassName: ""
   enabled: false
   hostName: ""
   hostSuffix: example.com

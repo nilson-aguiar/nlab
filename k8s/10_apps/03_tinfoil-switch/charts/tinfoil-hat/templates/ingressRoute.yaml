@@ -11,6 +11,9 @@ metadata:
     {{- toYaml . | nindent 4 }}
   {{- end }}
 spec:
+  {{- with .Values.ingressRoute.ingressClassName }}
+  ingressClassName: {{ . }}
+  {{- end }}
   entryPoints:
     {{- range .Values.ingressRoute.entryPoints }}
     - {{ . }}
