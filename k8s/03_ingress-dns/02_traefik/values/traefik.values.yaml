@@ -46,6 +46,7 @@ providers:  # @schema additionalProperties: false
     # -- Otherwise, resources missing the annotation, having an empty value, or the value traefik are processed. 
     # -- It will also set required annotation on Dashboard and Healthcheck IngressRoute when enabled.
     ingressClass: "traefik-external"
+    safeNaming: true
 
   kubernetesIngress:
     enabled: true

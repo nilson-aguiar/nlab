@@ -20,10 +20,10 @@ resources:
     kind: IngressRoute
     metadata:
       annotations:
-        external-dns.alpha.kubernetes.io/target: 192.168.1.200
-        kubernetes.io/ingress.class: traefik-external
+        external-dns.kubernetes.io/target: 192.168.1.200
       name: prometheus-ingress-route
     spec:
+      ingressClassName: traefik-external
       entryPoints:
         - websecure
       routes:
@@ -40,10 +40,10 @@ resources:
     kind: IngressRoute
     metadata:
       annotations:
-        external-dns.alpha.kubernetes.io/target: 192.168.1.200
-        kubernetes.io/ingress.class: traefik-external
+        external-dns.kubernetes.io/target: 192.168.1.200
       name: alertmanager-ingress-route
     spec:
+      ingressClassName: traefik-external
       entryPoints:
         - websecure
       routes:

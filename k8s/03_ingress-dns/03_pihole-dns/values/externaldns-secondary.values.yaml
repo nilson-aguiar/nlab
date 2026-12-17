@@ -43,7 +43,6 @@ controllers:
           - --policy=upsert-only
           - --registry=noop
           - --domain-filter=local.naguiar.dev
-          - --enable-legacy-annotation-prefix
           - --provider=pihole
           - --pihole-server=http://pihole-secondary-web.pihole-system.svc.cluster.local
           - --pihole-tls-skip-verify
