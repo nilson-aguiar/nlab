@@ -57,6 +57,17 @@ kubelet:
 #          caFile: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
 #        bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
         metricRelabelConfigs:
+          # Preserve host systemd units (e.g. k3s.service) before stripping `id`,
+          # and drop aggregate cgroup slices (`/`, `/kubepods.slice`, etc.) that
+          # otherwise collide into a single `{pod=""}` series once `id` is dropped.
+          - action: replace
+            source_labels: [ id ]
+            regex: ^/system\.slice/([^/]+\.service)$
+            target_label: systemd_unit
+            replacement: $1
+          - action: drop
+            source_labels: [ pod, id ]
+            regex: ^;(/|/(kubepods|system|user)\.slice(/.*\.slice)?|/init\.scope)$
           - action: labeldrop
             regex: (uid)
           - action: labeldrop

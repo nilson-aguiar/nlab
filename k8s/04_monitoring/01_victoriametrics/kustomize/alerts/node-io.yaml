@@ -1,0 +1,125 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: homelab-node-io-alerts
+  namespace: monitoring
+spec:
+  groups:
+    - name: homelab-node-io
+      interval: 1m
+      rules:
+        - alert: NodeDiskIOPSAnomaly
+          expr: >-
+            max by (node, instance, device) (
+              label_replace(
+                (
+                  sum by (instance, device) (
+                    rate(node_disk_reads_completed_total{job="node-exporter",device=~"nvme[0-9]+n[0-9]+|sda"}[5m])
+                    + rate(node_disk_writes_completed_total{job="node-exporter",device=~"nvme[0-9]+n[0-9]+|sda"}[5m])
+                  )
+                  > on(instance, device) (
+                    clamp_min(
+                      3 * quantile_over_time(0.5, sum by (instance, device) (
+                        rate(node_disk_reads_completed_total{job="node-exporter",device=~"nvme[0-9]+n[0-9]+"}[5m])
+                        + rate(node_disk_writes_completed_total{job="node-exporter",device=~"nvme[0-9]+n[0-9]+"}[5m])
+                      )[24h:5m]),
+                      1200
+                    )
+                    or
+                    clamp_min(
+                      3 * quantile_over_time(0.5, sum by (instance, device) (
+                        rate(node_disk_reads_completed_total{job="node-exporter",device="sda"}[5m])
+                        + rate(node_disk_writes_completed_total{job="node-exporter",device="sda"}[5m])
+                      )[24h:5m]),
+                      400
+                    )
+                  )
+                )
+                * on(instance) group_left(nodename) max by (instance, nodename) (node_uname_info{job="node-exporter"}),
+                "node", "$1", "nodename", "(.*)"
+              )
+            )
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            dashboard: "https://grafana.local.naguiar.dev/d/node-disk-iops-attribution?var-node={{ $labels.node }}"
+            summary: "Node {{ $labels.node }} (/dev/{{ $labels.device }}) IOPS spike: {{ printf \"%.0f\" $value }} IOPS"
+            description: |-
+              Current: {{ printf "%.0f" $value }} IOPS (24h median: {{ with query (printf "quantile_over_time(0.5, sum by (instance, device) (rate(node_disk_reads_completed_total{job='node-exporter',instance='%s',device='%s'}[5m]) + rate(node_disk_writes_completed_total{job='node-exporter',instance='%s',device='%s'}[5m]))[24h:5m])" $labels.instance $labels.device $labels.instance $labels.device) }}{{ printf "%.0f" (. | first | value) }}{{ else }}n/a{{ end }} IOPS)
+              Top pods on {{ $labels.node }} (/dev/{{ $labels.device }}): {{ with query (printf "sort_desc(topk(3, sum by (namespace, pod) (rate(container_fs_reads_total{node='%s',device='/dev/%s',container!=''}[5m]) + rate(container_fs_writes_total{node='%s',device='/dev/%s',container!=''}[5m])) > 5))" $labels.node $labels.device $labels.node $labels.device) }}{{ range $i, $m := . }}{{ if $i }}; {{ end }}{{ $m.Labels.namespace }}/{{ $m.Labels.pod }}: {{ printf "%.0f" $m.Value }} IOPS{{ end }}{{ else }}none{{ end }}
+              Top systemd units: {{ with query (printf "sort_desc(topk(3, sum by (systemd_unit) (rate(container_fs_reads_total{node='%s',device='/dev/%s',systemd_unit!=''}[5m]) + rate(container_fs_writes_total{node='%s',device='/dev/%s',systemd_unit!=''}[5m])) > 5))" $labels.node $labels.device $labels.node $labels.device) }}{{ range $i, $m := . }}{{ if $i }}; {{ end }}{{ $m.Labels.systemd_unit }}: {{ printf "%.0f" $m.Value }} IOPS{{ end }}{{ else }}none{{ end }}
+              Top Longhorn PVCs: {{ with query "sort_desc(topk(3, max by (pvc_namespace, pvc, node) (longhorn_volume_read_iops + longhorn_volume_write_iops) > 5))" }}{{ range $i, $m := . }}{{ if $i }}; {{ end }}{{ $m.Labels.pvc_namespace }}/{{ $m.Labels.pvc }} [{{ $m.Labels.node }}]: {{ printf "%.0f" $m.Value }} IOPS{{ end }}{{ else }}none{{ end }}
+              Control plane: etcd WAL fsync {{ with query "max(rate(etcd_disk_wal_fsync_duration_seconds_count{job='kube-etcd'}[5m]))" }}{{ printf "%.1f" (. | first | value) }}{{ else }}n/a{{ end }}/s | apiserver writes: {{ with query "sort_desc(topk(3, sum by (verb, resource) (rate(apiserver_request_total{job='apiserver',verb=~'POST|PUT|PATCH|DELETE'}[5m])) > 0.5))" }}{{ range $i, $m := . }}{{ if $i }}; {{ end }}{{ $m.Labels.verb }} {{ $m.Labels.resource }}: {{ printf "%.1f" $m.Value }}/s{{ end }}{{ else }}none{{ end }}
+
+        - alert: NodeDiskIOSaturated
+          expr: >-
+            max by (node, instance, device) (
+              label_replace(
+                (
+                  (sum by (instance, device) (rate(node_disk_io_time_seconds_total{job="node-exporter",device=~"nvme[0-9]+n[0-9]+|sda"}[5m])) > 0.80)
+                  and on(instance)
+                  (sum by (instance) (rate(node_pressure_io_waiting_seconds_total{job="node-exporter"}[5m])) > 0.25)
+                )
+                * on(instance) group_left(nodename) max by (instance, nodename) (node_uname_info{job="node-exporter"}),
+                "node", "$1", "nodename", "(.*)"
+              )
+            )
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            dashboard: "https://grafana.local.naguiar.dev/d/node-disk-iops-attribution?var-node={{ $labels.node }}"
+            summary: "Node {{ $labels.node }} (/dev/{{ $labels.device }}) disk saturated ({{ $value | humanizePercentage }} busy)"
+            description: |-
+              Busy: {{ $value | humanizePercentage }} | IOPS: {{ with query (printf "sum by (instance, device) (rate(node_disk_reads_completed_total{job='node-exporter',instance='%s',device='%s'}[5m]) + rate(node_disk_writes_completed_total{job='node-exporter',instance='%s',device='%s'}[5m]))" $labels.instance $labels.device $labels.instance $labels.device) }}{{ printf "%.0f" (. | first | value) }}{{ else }}n/a{{ end }} | Host IO PSI: {{ with query (printf "sum(rate(node_pressure_io_waiting_seconds_total{job='node-exporter',instance='%s'}[5m]))" $labels.instance) }}{{ (. | first | value) | humanizePercentage }}{{ else }}n/a{{ end }}
+              Top pods on {{ $labels.node }} (/dev/{{ $labels.device }}): {{ with query (printf "sort_desc(topk(3, sum by (namespace, pod) (rate(container_fs_reads_total{node='%s',device='/dev/%s',container!=''}[5m]) + rate(container_fs_writes_total{node='%s',device='/dev/%s',container!=''}[5m])) > 5))" $labels.node $labels.device $labels.node $labels.device) }}{{ range $i, $m := . }}{{ if $i }}; {{ end }}{{ $m.Labels.namespace }}/{{ $m.Labels.pod }}: {{ printf "%.0f" $m.Value }} IOPS{{ end }}{{ else }}none{{ end }}
+              Top systemd units: {{ with query (printf "sort_desc(topk(3, sum by (systemd_unit) (rate(container_fs_reads_total{node='%s',device='/dev/%s',systemd_unit!=''}[5m]) + rate(container_fs_writes_total{node='%s',device='/dev/%s',systemd_unit!=''}[5m])) > 5))" $labels.node $labels.device $labels.node $labels.device) }}{{ range $i, $m := . }}{{ if $i }}; {{ end }}{{ $m.Labels.systemd_unit }}: {{ printf "%.0f" $m.Value }} IOPS{{ end }}{{ else }}none{{ end }}
+              Top Longhorn PVCs: {{ with query "sort_desc(topk(3, max by (pvc_namespace, pvc, node) (longhorn_volume_read_iops + longhorn_volume_write_iops) > 5))" }}{{ range $i, $m := . }}{{ if $i }}; {{ end }}{{ $m.Labels.pvc_namespace }}/{{ $m.Labels.pvc }} [{{ $m.Labels.node }}]: {{ printf "%.0f" $m.Value }} IOPS{{ end }}{{ else }}none{{ end }}
+              Control plane: etcd WAL fsync {{ with query "max(rate(etcd_disk_wal_fsync_duration_seconds_count{job='kube-etcd'}[5m]))" }}{{ printf "%.1f" (. | first | value) }}{{ else }}n/a{{ end }}/s | apiserver writes: {{ with query "sort_desc(topk(3, sum by (verb, resource) (rate(apiserver_request_total{job='apiserver',verb=~'POST|PUT|PATCH|DELETE'}[5m])) > 0.5))" }}{{ range $i, $m := . }}{{ if $i }}; {{ end }}{{ $m.Labels.verb }} {{ $m.Labels.resource }}: {{ printf "%.1f" $m.Value }}/s{{ end }}{{ else }}none{{ end }}
+
+        - alert: EtcdDiskWriteStorm
+          expr: >-
+            max by (node, instance) (
+              label_replace(
+                label_replace(
+                  rate(etcd_disk_wal_fsync_duration_seconds_count{job="kube-etcd"}[5m]) > 25,
+                  "node_ip", "$1", "instance", "([^:]+):.*"
+                )
+                * on(node_ip) group_left(nodename)
+                label_replace(max by (instance, nodename) (node_uname_info{job="node-exporter"}), "node_ip", "$1", "instance", "([^:]+):.*"),
+                "node", "$1", "nodename", "(.*)"
+              )
+            )
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            dashboard: "https://grafana.local.naguiar.dev/d/node-disk-iops-attribution?var-node={{ $labels.node }}"
+            summary: "etcd WAL fsync storm on {{ $labels.node }} ({{ printf \"%.0f\" $value }}/s)"
+            description: |-
+              etcd WAL fsync rate: {{ printf "%.1f" $value }}/s (baseline ~10/s) | WAL write: {{ with query (printf "rate(etcd_disk_wal_write_bytes_total{job='kube-etcd',instance='%s'}[5m])" $labels.instance) }}{{ (. | first | value) | humanize1024 }}B/s{{ else }}n/a{{ end }}
+              Top apiserver writes: {{ with query "sort_desc(topk(5, sum by (verb, resource) (rate(apiserver_request_total{job='apiserver',verb=~'POST|PUT|PATCH|DELETE'}[5m])) > 0.5))" }}{{ range $i, $m := . }}{{ if $i }}; {{ end }}{{ $m.Labels.verb }} {{ $m.Labels.resource }}: {{ printf "%.1f" $m.Value }}/s{{ end }}{{ else }}none{{ end }}
+
+        - alert: KubeApiserverWriteStorm
+          expr: >-
+            max by (node, instance) (
+              label_replace(
+                label_replace(
+                  sum by (instance) (rate(apiserver_request_total{job="apiserver",verb=~"POST|PUT|PATCH|DELETE"}[5m])) > 25,
+                  "node_ip", "$1", "instance", "([^:]+):.*"
+                )
+                * on(node_ip) group_left(nodename)
+                label_replace(max by (instance, nodename) (node_uname_info{job="node-exporter"}), "node_ip", "$1", "instance", "([^:]+):.*"),
+                "node", "$1", "nodename", "(.*)"
+              )
+            )
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            dashboard: "https://grafana.local.naguiar.dev/d/node-disk-iops-attribution?var-node={{ $labels.node }}"
+            summary: "kube-apiserver write storm on {{ $labels.node }} ({{ printf \"%.1f\" $value }} req/s)"
+            description: |-
+              Mutating requests on {{ $labels.node }} ({{ $labels.instance }}): {{ printf "%.1f" $value }} req/s (baseline ~1.4-7.8 req/s) | etcd WAL fsync: {{ with query "max(rate(etcd_disk_wal_fsync_duration_seconds_count{job='kube-etcd'}[5m]))" }}{{ printf "%.1f" (. | first | value) }}{{ else }}n/a{{ end }}/s
+              Top (verb, resource): {{ with query (printf "sort_desc(topk(5, sum by (verb, resource) (rate(apiserver_request_total{job='apiserver',instance='%s',verb=~'POST|PUT|PATCH|DELETE'}[5m])) > 0.5))" $labels.instance) }}{{ range $i, $m := . }}{{ if $i }}; {{ end }}{{ $m.Labels.verb }} {{ $m.Labels.resource }}: {{ printf "%.1f" $m.Value }}/s{{ end }}{{ else }}none{{ end }}

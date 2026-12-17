@@ -29,7 +29,7 @@ We use a **hybrid `VMRule` placement model**:
 | Alert Category | Placement | Current Files | Rationale |
 | :--- | :--- | :--- | :--- |
 | **Auto-synced services & user apps** (`05_cluster-features/*`, `10_apps/*`) | Co-located in app directory & namespace | `k8s/05_cluster-features/01_database/postgres-cluster/vmrule.yaml` (`cloudnative-pg`) | Keeps alerts next to the resource limits, parameters, and dashboards they guard; app deletion via ArgoCD automatically prunes its alerts. |
-| **Cluster-wide / cross-namespace** | `k8s/04_monitoring/01_victoriametrics/kustomize/alerts/` | `workloads.yaml`, `node-hardware.yaml` | Not tied to any single workload namespace. |
+| **Cluster-wide / cross-namespace** | `k8s/04_monitoring/01_victoriametrics/kustomize/alerts/` | `workloads.yaml`, `node-hardware.yaml`, `node-io.yaml` | Not tied to any single workload namespace. |
 | **Pre-monitoring / manual-sync storage** | `k8s/04_monitoring/01_victoriametrics/kustomize/alerts/` | `longhorn.yaml` | `02_storage` precedes `04_monitoring` in bootstrap order (before the `VMRule` CRD exists on a fresh cluster), and `longhorn-storage` disables automated ArgoCD sync. |
 | **GitOps watchdog / meta-alerts** | `k8s/04_monitoring/01_victoriametrics/kustomize/alerts/` | `argocd.yaml` | Keeps ArgoCD health and missing-metrics alerts independent of the `argo-cd` ArgoCD application itself. |
 
