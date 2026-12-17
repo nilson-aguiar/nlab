@@ -2,6 +2,8 @@ kind: VolumeSnapshotClass
 apiVersion: snapshot.storage.k8s.io/v1
 metadata:
   name: longhorn-snapshot-vsc
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
 driver: driver.longhorn.io
 deletionPolicy: Delete
 parameters:
@@ -12,6 +14,8 @@ kind: VolumeSnapshotClass
 apiVersion: snapshot.storage.k8s.io/v1
 metadata:
   name: longhorn-backup-vsc
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
 driver: driver.longhorn.io
 deletionPolicy: Delete
 parameters:

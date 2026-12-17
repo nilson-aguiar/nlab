@@ -2,6 +2,8 @@ apiVersion: longhorn.io/v1beta2
 kind: RecurringJob
 metadata:
   name: backup-monthly
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
 spec:
   cron: "0 2 1 * ?"
   task: "backup"
@@ -17,6 +19,8 @@ kind: RecurringJob
 metadata:
   name: backup-daily
   namespace: longhorn-system
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
 spec:
   cron: "0 3 ? * TUE,WED,THU,FRI,SAT,SUN"
   task: "backup"
@@ -31,6 +35,8 @@ apiVersion: longhorn.io/v1beta2
 kind: RecurringJob
 metadata:
   name: backup-weekly
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
 spec:
   cron: "0 3 ? * MON"
   task: "backup"
@@ -46,6 +52,8 @@ kind: RecurringJob
 metadata:
   name: snapshot-cleanup
   namespace: longhorn-system
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
 spec:
   cron: "0 4 * * *"
   task: "snapshot-cleanup"
@@ -59,6 +67,8 @@ kind: RecurringJob
 metadata:
   name: snapshot-daily
   namespace: longhorn-system
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
 spec:
   cron: "0 1 * * *"
   task: "snapshot"
@@ -73,6 +83,8 @@ kind: RecurringJob
 metadata:
   name: filesystem-trim-weekly
   namespace: longhorn-system
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
 spec:
   cron: "0 5 * * SUN"
   task: "filesystem-trim"
