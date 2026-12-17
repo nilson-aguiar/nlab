@@ -44,10 +44,27 @@ spec:
             description: "Longhorn disk {{ $labels.disk }} on node {{ $labels.node }} is critically full at {{ $value | humanizePercentage }} capacity."
 
         - alert: LonghornDiskUnhealthy
-          expr: longhorn_disk_health == 0
+          # Exclude homelab-1/slower-ssd (Intel Pro 1500 running-to-failure with Available_Reservd_Space
+          # at value 8 < threshold 10; all volumes on it are 2-replica). Active degradation on that disk
+          # is still monitored by LonghornDiskDegrading below.
+          expr: longhorn_disk_health == 0 unless on(node, disk) longhorn_disk_health{node="homelab-1", disk="slower-ssd"}
           for: 10m
           labels:
             severity: critical
           annotations:
             summary: "Longhorn disk {{ $labels.disk }} on {{ $labels.node }} failed SMART health check"
             description: "Longhorn reported unhealthy SMART disk status (longhorn_disk_health == 0) for {{ $labels.disk }} on node {{ $labels.node }}."
+
+        - alert: LonghornDiskDegrading
+          # Companion watcher for homelab-1/slower-ssd while running-to-failure: fires if any bad-block /
+          # uncorrectable error appears (> 0) or UDMA_CRC_Error_Count rises above its 35 baseline.
+          expr: >-
+            (max by (node, disk, attribute) (longhorn_disk_health_attribute_raw{node="homelab-1", disk="slower-ssd", attribute=~"Reallocated_Sector_Ct|Runtime_Bad_Block|End-to-End_Error|Reported_Uncorrect"}) > 0)
+            or
+            (max by (node, disk, attribute) (longhorn_disk_health_attribute_raw{node="homelab-1", disk="slower-ssd", attribute="UDMA_CRC_Error_Count"}) > 35)
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Longhorn disk {{ $labels.disk }} on {{ $labels.node }} SMART {{ $labels.attribute }} is degrading"
+            description: "Excluded failing disk {{ $labels.disk }} on node {{ $labels.node }} reported {{ $labels.attribute }} = {{ $value }}."
