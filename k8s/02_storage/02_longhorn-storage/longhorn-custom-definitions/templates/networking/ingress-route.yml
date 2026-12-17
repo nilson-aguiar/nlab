@@ -4,6 +4,7 @@ metadata:
   annotations:
     external-dns.alpha.kubernetes.io/target: 192.168.1.200
     kubernetes.io/ingress.class: traefik-external
+    argocd.argoproj.io/sync-wave: "1"
   name: longhorn-ingress-route
 spec:
   entryPoints:

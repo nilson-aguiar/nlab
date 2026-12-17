@@ -4,8 +4,10 @@ metadata:
   name: longhorn-strict-local
   annotations:
     storageclass.kubernetes.io/is-default-class: "false"
-    # StorageClass.parameters is immutable; allow ArgoCD to recreate on parameter changes (existing PVs/PVCs are unaffected).
-    argocd.argoproj.io/sync-options: Force=true,Replace=true
+    # Wait for longhorn-manager (wave 0) admission webhooks to be Healthy before syncing.
+    # Note: StorageClass.parameters is immutable; if parameters change in the future,
+    # temporarily recreate the StorageClass rather than keeping Force=true permanently.
+    argocd.argoproj.io/sync-wave: "1"
 provisioner: driver.longhorn.io
 reclaimPolicy: Retain
 allowVolumeExpansion: true
@@ -33,6 +35,7 @@ metadata:
   name: longhorn-strict-slower-local
   annotations:
     storageclass.kubernetes.io/is-default-class: "false"
+    argocd.argoproj.io/sync-wave: "1"
 provisioner: driver.longhorn.io
 reclaimPolicy: Retain
 allowVolumeExpansion: true
