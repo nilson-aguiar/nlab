@@ -249,6 +249,39 @@ in
   # causing etcd fdatasync/commit spikes, k3s leader-election loss, and Longhorn rebuild storms.
   services.fstrim.enable = false;
 
+  # Reclaim empty and lightly-used Btrfs data chunks monthly so unallocated space remains available
+  # for DUP metadata chunks without triggering full-disk QLC NVMe rewrites.
+  systemd.services.btrfs-balance-light = {
+    description = "Light capped Btrfs data chunk balance (reclaim unallocated space)";
+    serviceConfig = {
+      Type = "oneshot";
+      Nice = 19;
+      IOSchedulingClass = "idle";
+      CPUSchedulingPolicy = "idle";
+    };
+    path = [ pkgs.btrfs-progs pkgs.util-linux ];
+    script = ''
+      for mp in / /data; do
+        if mountpoint -q "$mp"; then
+          btrfs balance start -dusage=0 "$mp" || true
+          btrfs balance start -dusage=25 -dlimit=15 "$mp"
+        fi
+      done
+    '';
+  };
+
+  systemd.timers.btrfs-balance-light = {
+    description = "Monthly staggered light Btrfs balance";
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnCalendar =
+        if meta.hostname == "homelab-0" then "*-*-15 11:00:00"
+        else if meta.hostname == "homelab-1" then "*-*-16 11:00:00"
+        else "*-*-17 11:00:00";
+      Persistent = true;
+    };
+  };
+
   # Enable CUPS to print documents.
   # services.printing.enable = true;
 
