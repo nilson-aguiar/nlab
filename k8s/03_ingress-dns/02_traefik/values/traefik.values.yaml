@@ -137,8 +137,8 @@ metrics:
       # -- Additional headers sent with metrics by the reporter to the OpenTelemetry Collector.
       headers: {}
       ## Defines the TLS configuration used by the reporter to send metrics to the OpenTelemetry Collector.
-      tls:
-        insecureSkipVerify: true # @schema type:[boolean, null]
+      # tls:
+        # insecureSkipVerify: true # @schema type:[boolean, null]
     grpc:
       # -- Set to true in order to send metrics to the OpenTelemetry Collector using gRPC
       enabled: false
