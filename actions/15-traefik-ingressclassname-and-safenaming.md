@@ -3,7 +3,7 @@
 - **Priority**: Low
 - **Category**: Ingress / Traefik Hygiene & Future-Proofing
 - **Type**: GitOps PR
-- **Status**: Todo
+- **Status**: Done (2026-12-18)
 - **Related Files**:
   - [k8s/03_ingress-dns/02_traefik/values/traefik.values.yaml](../k8s/03_ingress-dns/02_traefik/values/traefik.values.yaml)
   - [k8s/03_ingress-dns/02_traefik/values/extras.values.yaml](../k8s/03_ingress-dns/02_traefik/values/extras.values.yaml)
@@ -11,6 +11,24 @@
   - [k8s/10_apps/03_tinfoil-switch/charts/tinfoil-hat/templates/ingressRoute.yaml](../k8s/10_apps/03_tinfoil-switch/charts/tinfoil-hat/templates/ingressRoute.yaml)
   - [k8s/10_apps/03_tinfoil-switch/values.yaml](../k8s/10_apps/03_tinfoil-switch/values.yaml)
   - Remaining `IngressRoute` manifests across `k8s/` (39 files total; listed in Part A below)
+  - [k8s/05_cluster-features/05_argo-cd/applications/network-resources.yaml](../k8s/05_cluster-features/05_argo-cd/applications/network-resources.yaml)
+  - [k8s/04_monitoring/03_telemetry/values/otlp.values.yaml](../k8s/04_monitoring/03_telemetry/values/otlp.values.yaml)
+
+## Resolution (2026-12-18)
+
+- **IngressRoute, `safeNaming`, and ExternalDNS Migration (`16c8f60`)**:
+  - Migrated all 40 live `IngressRoute`s (plus 2 backup entries in `k8s/04_monitoring/01_prometheus_backup/ingress.values.yaml` and the disabled `n8n` ingress block, including `karma` and `netalertx` added since the audit) from `kubernetes.io/ingress.class: traefik-external` and `external-dns.alpha.kubernetes.io/target` to `spec.ingressClassName: traefik-external` and `external-dns.kubernetes.io/target`.
+  - Updated [longhorn-custom-definitions/templates/networking/ingress-route.yml](../k8s/02_storage/02_longhorn-storage/longhorn-custom-definitions/templates/networking/ingress-route.yml) and [tinfoil-hat/templates/ingressRoute.yaml](../k8s/10_apps/03_tinfoil-switch/charts/tinfoil-hat/templates/ingressRoute.yaml) (+ chart defaults and [values.yaml](../k8s/10_apps/03_tinfoil-switch/values.yaml)), and dropped the empty `annotations:` block on `traefik-dashboard` in [extras.values.yaml](../k8s/03_ingress-dns/02_traefik/values/extras.values.yaml).
+  - Set `providers.kubernetesCRD.safeNaming: true` in [traefik.values.yaml](../k8s/03_ingress-dns/02_traefik/values/traefik.values.yaml) and dropped `--enable-legacy-annotation-prefix` from both ExternalDNS instances ([externaldns.values.yaml](../k8s/03_ingress-dns/03_pihole-dns/values/externaldns.values.yaml) and [externaldns-secondary.values.yaml](../k8s/03_ingress-dns/03_pihole-dns/values/externaldns-secondary.values.yaml)).
+- **GitOps Registration & Traefik OTLP Fix (`8a175ae`)**:
+  - Registered `network-resources` (`k8s/03_ingress-dns/04_network-resources`, managing `ds412-ingressroute`) in ArgoCD via [network-resources.yaml](../k8s/05_cluster-features/05_argo-cd/applications/network-resources.yaml) and [applications/kustomization.yaml](../k8s/05_cluster-features/05_argo-cd/applications/kustomization.yaml).
+  - Commented out `metrics.otlp.http.tls.insecureSkipVerify: true` in [traefik.values.yaml](../k8s/03_ingress-dns/02_traefik/values/traefik.values.yaml), fixing Traefik's startup OTLP meter error on the `http://` collector endpoint.
+- **OTLP Metrics Label Cleanup (`3e3eb7d`)**:
+  - Added `metric_statements` (`context: resource`) under `config.processors.transform` in [otlp.values.yaml](../k8s/04_monitoring/03_telemetry/values/otlp.values.yaml) (placed right after `k8s_attributes` in `service.pipelines.metrics.processors`) to strip `process.*`, `os.*`, `telemetry.sdk.*`, `k8s.*.(uid|start_time)`, `container.id`, `container.image.tags`, `host.name`, and `service.instance.id`.
+  - Reduced ingested Traefik OTLP metric series from 41 to ~18 labels, eliminating VictoriaMetrics `RowsRejectedOnIngestion` (`too_many_labels`) and `TooManyLogs` alerts.
+- **Live Cleanup & Verification**:
+  - Stripped stale `helm`-owned legacy annotations (`kubernetes.io/ingress.class` and `external-dns.alpha.kubernetes.io/target`) via `kubectl annotate` from 13 older live `IngressRoute`s (`argocd`, `home-assistant`, `longhorn-ingress-route`, `alertmanager`, `grafana`, `victoriametrics`, `vmagent`, `vmsingle`, `n8n`, `stash-ingress-route`, `tinfoil-hat-ingress-route`, `traefik-dashboard`, and `ds412-ingressroute`).
+  - Verified live: `35/35` ArgoCD apps `Synced`/`Healthy`, `40/40` `IngressRoute`s clean, `0` Traefik `ingress.class`/`SafeNaming`/OTLP errors, `traefik_config_reloads_failure_total` `0`, ExternalDNS `0` errors (`43` verified A records on primary and secondary), `rate(vm_rows_ignored_total[1m]) == 0`, and `10/10` representative HTTPS routes healthy.
 
 ## Problem & Observed Evidence
 
