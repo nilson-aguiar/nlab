@@ -167,3 +167,58 @@ spec:
           annotations:
             summary: "CNPG deadlock detected on {{ $labels.datname }}"
             description: "Database {{ $labels.datname }} on {{ $labels.namespace }}/{{ $labels.pod }} recorded {{ printf \"%.0f\" $value }} deadlock(s) in the last 15 minutes."
+
+        - alert: CNPGReplicasDiverged
+          expr: cnpg_collector_replicas_diverged > 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "CNPG replicas diverged on {{ $labels.namespace }}/{{ $labels.pod }}"
+            description: "CloudNativePG reports {{ printf \"%.0f\" $value }} diverged replica(s) from {{ $labels.namespace }}/{{ $labels.pod }}."
+
+        - alert: CNPGManualSwitchoverRequired
+          expr: cnpg_collector_manual_switchover_required == 1
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "CNPG manual switchover required on {{ $labels.namespace }}/{{ $labels.pod }}"
+            description: "CloudNativePG collector on {{ $labels.namespace }}/{{ $labels.pod }} reports manual switchover is required."
+
+        - alert: CNPGInstanceFenced
+          expr: cnpg_collector_fencing_on == 1
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "CNPG instance {{ $labels.namespace }}/{{ $labels.pod }} is fenced"
+            description: "CloudNativePG instance {{ $labels.namespace }}/{{ $labels.pod }} has been fenced for 15 minutes."
+
+        - alert: CNPGXidWraparoundWarning
+          expr: (max by (namespace, pod, datname) (cnpg_pg_database_xid_age) > 1000000000) or (max by (namespace, pod, datname) (cnpg_pg_database_mxid_age) > 1000000000)
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "CNPG transaction/multixact ID age high on {{ $labels.datname }}"
+            description: "Database {{ $labels.datname }} on {{ $labels.namespace }}/{{ $labels.pod }} reached XID/MXID age {{ printf \"%.0f\" $value }} (>1B; check autovacuum)."
+
+        - alert: CNPGWALArchivingFailed
+          expr: increase(cnpg_pg_stat_archiver_failed_count[15m]) > 0
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: "CNPG WAL archiving failed on {{ $labels.namespace }}/{{ $labels.pod }}"
+            description: "PostgreSQL archiver on {{ $labels.namespace }}/{{ $labels.pod }} recorded {{ printf \"%.0f\" $value }} failed WAL archival(s) in the last 15 minutes."
+
+        - alert: CNPGInactiveReplicationSlot
+          # Restrict to primary (in_recovery == 0) because synchronized standby slots are normally inactive.
+          expr: (cnpg_pg_replication_slots_active == 0) and on(namespace, pod) (cnpg_pg_replication_in_recovery == 0)
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "CNPG replication slot {{ $labels.slot_name }} inactive on primary {{ $labels.namespace }}/{{ $labels.pod }}"
+            description: "Replication slot {{ $labels.slot_name }} ({{ $labels.slot_type }}) on primary {{ $labels.namespace }}/{{ $labels.pod }} has been inactive for 30 minutes and may retain WAL indefinitely."

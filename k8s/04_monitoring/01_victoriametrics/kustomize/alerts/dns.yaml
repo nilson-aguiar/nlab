@@ -1,0 +1,85 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: homelab-dns-alerts
+  namespace: monitoring
+spec:
+  groups:
+    - name: homelab-dns
+      rules:
+        - alert: CoreDNSDown
+          expr: absent(up{job="core-dns"} == 1) == 1
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            dashboard: "https://grafana.local.naguiar.dev/d/certs-k3s-hygiene"
+            summary: "All CoreDNS instances are down"
+            description: "No CoreDNS endpoints (job=core-dns) have reported up == 1 for 2 minutes."
+
+        - alert: CoreDNSPodDown
+          expr: up{job="core-dns"} == 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            dashboard: "https://grafana.local.naguiar.dev/d/certs-k3s-hygiene"
+            summary: "CoreDNS pod {{ $labels.namespace }}/{{ $labels.pod }} is down"
+            description: "CoreDNS scrape target {{ $labels.namespace }}/{{ $labels.pod }} ({{ $labels.instance }}) has been down for 5 minutes."
+
+        - alert: CoreDNSHighServfailRate
+          expr: >-
+            (
+              sum(rate(coredns_dns_responses_total{job="core-dns", rcode="SERVFAIL"}[5m]))
+              /
+              clamp_min(sum(rate(coredns_dns_responses_total{job="core-dns"}[5m])), 0.001)
+            ) > 0.05
+            and
+            sum(increase(coredns_dns_responses_total{job="core-dns", rcode="SERVFAIL"}[5m])) >= 15
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            dashboard: "https://grafana.local.naguiar.dev/d/certs-k3s-hygiene"
+            summary: "CoreDNS high SERVFAIL rate ({{ $value | humanizePercentage }})"
+            description: "CoreDNS is returning {{ $value | humanizePercentage }} SERVFAIL responses with >=15 SERVFAILs over 5 minutes; check upstream DNS forwarders."
+
+        - alert: CoreDNSForwardHealthcheckBroken
+          expr: sum by (pod) (increase(coredns_forward_healthcheck_broken_total{job="core-dns"}[10m])) > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            dashboard: "https://grafana.local.naguiar.dev/d/certs-k3s-hygiene"
+            summary: "CoreDNS forward healthcheck broken on {{ $labels.pod }}"
+            description: "CoreDNS pod {{ $labels.pod }} recorded {{ printf \"%.0f\" $value }} broken forward healthcheck(s) in the last 10 minutes (all upstream servers failed)."
+
+        - alert: CoreDNSHealthcheckFailed
+          expr: sum by (pod) (increase(coredns_health_request_failures_total{job="core-dns"}[10m])) > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            dashboard: "https://grafana.local.naguiar.dev/d/certs-k3s-hygiene"
+            summary: "CoreDNS health endpoint failed on {{ $labels.pod }}"
+            description: "CoreDNS pod {{ $labels.pod }} recorded {{ printf \"%.0f\" $value }} internal healthcheck failure(s) in the last 10 minutes."
+
+        - alert: CoreDNSPanicsDetected
+          expr: sum by (pod) (increase(coredns_panics_total{job="core-dns"}[15m])) > 0
+          for: 0m
+          labels:
+            severity: critical
+          annotations:
+            dashboard: "https://grafana.local.naguiar.dev/d/certs-k3s-hygiene"
+            summary: "CoreDNS panic detected on {{ $labels.pod }}"
+            description: "CoreDNS pod {{ $labels.pod }} recorded {{ printf \"%.0f\" $value }} panic(s) in the last 15 minutes."
+
+        - alert: CoreDNSReloadFailed
+          expr: sum by (pod) (increase(coredns_reload_failed_total{job="core-dns"}[15m])) > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            dashboard: "https://grafana.local.naguiar.dev/d/certs-k3s-hygiene"
+            summary: "CoreDNS Corefile reload failed on {{ $labels.pod }}"
+            description: "CoreDNS pod {{ $labels.pod }} recorded {{ printf \"%.0f\" $value }} failed configuration reload(s) in the last 15 minutes."
