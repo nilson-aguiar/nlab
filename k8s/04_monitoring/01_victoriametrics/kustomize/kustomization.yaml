@@ -64,3 +64,17 @@ configMapGenerator:
     options:
       labels:
         grafana_dashboard: "1"
+  - name: grafana-dashboard-traefik-ingress-overview
+    namespace: monitoring
+    files:
+      - ../dashboards/traefik-ingress-overview.json
+    options:
+      labels:
+        grafana_dashboard: "1"
+  - name: grafana-dashboard-traefik-host-service-performance
+    namespace: monitoring
+    files:
+      - ../dashboards/traefik-host-service-performance.json
+    options:
+      labels:
+        grafana_dashboard: "1"
