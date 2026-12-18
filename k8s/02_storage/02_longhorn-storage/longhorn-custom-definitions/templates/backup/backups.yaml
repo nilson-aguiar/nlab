@@ -57,8 +57,11 @@ metadata:
 spec:
   cron: "0 4 * * *"
   task: "snapshot-cleanup"
+  # Include no-snapshots so nightly cleanup also purges removed snapshots
+  # left by rebuilds or CNPG VolumeSnapshot backups on opt-out volumes.
   groups:
     - default
+    - no-snapshots
   concurrency: 2
 
 ---
@@ -88,7 +91,9 @@ metadata:
 spec:
   cron: "0 5 * * SUN"
   task: "filesystem-trim"
+  # Also trim no-snapshots volumes weekly so freed blocks return to the host disk.
   groups:
     - default
+    - no-snapshots
   retain: 0
   concurrency: 2
