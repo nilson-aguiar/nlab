@@ -8,6 +8,9 @@ resources:
   - vmagent-ingress.yaml
   - vmsingle-ingress.yaml
   - alerts/argocd.yaml
+  - alerts/dns.yaml
+  - alerts/ingress.yaml
+  - alerts/k3s.yaml
   - alerts/longhorn.yaml
   - alerts/node-hardware.yaml
   - alerts/node-io.yaml
@@ -75,6 +78,27 @@ configMapGenerator:
     namespace: monitoring
     files:
       - ../dashboards/traefik-host-service-performance.json
+    options:
+      labels:
+        grafana_dashboard: "1"
+  - name: grafana-dashboard-longhorn-storage-overview
+    namespace: monitoring
+    files:
+      - ../dashboards/longhorn-storage-overview.json
+    options:
+      labels:
+        grafana_dashboard: "1"
+  - name: grafana-dashboard-node-hardware-btrfs-psi
+    namespace: monitoring
+    files:
+      - ../dashboards/node-hardware-btrfs-psi.json
+    options:
+      labels:
+        grafana_dashboard: "1"
+  - name: grafana-dashboard-certs-k3s-hygiene
+    namespace: monitoring
+    files:
+      - ../dashboards/certs-k3s-hygiene.json
     options:
       labels:
         grafana_dashboard: "1"

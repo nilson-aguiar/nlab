@@ -68,3 +68,77 @@ spec:
           annotations:
             summary: "Longhorn disk {{ $labels.disk }} on {{ $labels.node }} SMART {{ $labels.attribute }} is degrading"
             description: "Excluded failing disk {{ $labels.disk }} on node {{ $labels.node }} reported {{ $labels.attribute }} = {{ $value }}."
+
+        - alert: LonghornBackupTargetUnavailable
+          expr: longhorn_backup_target_status{condition="unavailable"} == 1
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            dashboard: "https://grafana.local.naguiar.dev/d/longhorn-storage-overview"
+            summary: "Longhorn backup target {{ $labels.backup_target }} is unavailable"
+            description: "Longhorn backup target {{ $labels.backup_target }} has reported condition unavailable for 15 minutes."
+
+        - alert: LonghornBackupFailed
+          expr: longhorn_backup_state == 4
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            dashboard: "https://grafana.local.naguiar.dev/d/longhorn-storage-overview"
+            summary: "Longhorn backup {{ $labels.backup }} for {{ $labels.volume }} failed"
+            description: "Longhorn backup {{ $labels.backup }} (volume {{ $labels.volume }}, job {{ $labels.recurring_job }}) is in Error state (4)."
+
+        - alert: LonghornVolumeBackupStale
+          # Only monitor volumes subscribed to the backup-daily recurring job so PVCs with older
+          # manual backups (e.g. CNPG, VictoriaMetrics) do not trigger false positives.
+          expr: ((time() - longhorn_volume_last_backup_at) > 129600) and on(volume) (count by (volume) (longhorn_backup_state{recurring_job="backup-daily"}) > 0)
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            dashboard: "https://grafana.local.naguiar.dev/d/longhorn-storage-overview"
+            summary: "Longhorn daily backup stale for {{ $labels.pvc_namespace }}/{{ $labels.pvc }}"
+            description: "Volume {{ $labels.volume }} (PVC {{ $labels.pvc_namespace }}/{{ $labels.pvc }}) subscribed to backup-daily has not completed a backup in {{ $value | humanizeDuration }} (>36h)."
+
+        - alert: LonghornNodeNotReadyOrUnschedulable
+          # Explicitly match ready|schedulable because kernelmodulesloaded is persistently 0 on NixOS.
+          expr: longhorn_node_status{condition=~"ready|schedulable"} == 0
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            dashboard: "https://grafana.local.naguiar.dev/d/longhorn-storage-overview"
+            summary: "Longhorn node {{ $labels.node }} condition {{ $labels.condition }} is false"
+            description: "Longhorn node {{ $labels.node }} reported {{ $labels.condition }}=0 for 10 minutes."
+
+        - alert: LonghornDiskNotReadyOrUnschedulable
+          expr: longhorn_disk_status{condition=~"ready|schedulable"} == 0
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            dashboard: "https://grafana.local.naguiar.dev/d/longhorn-storage-overview"
+            summary: "Longhorn disk {{ $labels.disk }} on {{ $labels.node }} condition {{ $labels.condition }} is false"
+            description: "Longhorn disk {{ $labels.disk }} on node {{ $labels.node }} reported {{ $labels.condition }}=0 for 10 minutes."
+
+        - alert: LonghornEngineReplicaError
+          expr: longhorn_engine_replica_mode{mode="ERR"} == 1
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            dashboard: "https://grafana.local.naguiar.dev/d/longhorn-storage-overview"
+            summary: "Longhorn replica {{ $labels.replica }} on {{ $labels.volume }} is in ERR mode"
+            description: "Engine {{ $labels.engine }} reports replica {{ $labels.replica }} (volume {{ $labels.volume }}) in ERR mode."
+
+        - alert: LonghornVolumeSnapshotBloat
+          # Require >10 GiB actual size so tiny volumes cannot trigger noisy alerts on minor overhead.
+          expr: (longhorn_volume_actual_size_bytes / (longhorn_volume_capacity_bytes > 0) > 2.0) and (longhorn_volume_actual_size_bytes > 10737418240)
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            dashboard: "https://grafana.local.naguiar.dev/d/longhorn-storage-overview"
+            summary: "Longhorn volume {{ $labels.pvc_namespace }}/{{ $labels.pvc }} actual size is {{ printf \"%.2f\" $value }}x capacity"
+            description: "Volume {{ $labels.volume }} (PVC {{ $labels.pvc_namespace }}/{{ $labels.pvc }} on {{ $labels.node }}) is using {{ printf \"%.2f\" $value }}x its nominal capacity (>2.0x and >10 GiB), indicating snapshot/orphan bloat."

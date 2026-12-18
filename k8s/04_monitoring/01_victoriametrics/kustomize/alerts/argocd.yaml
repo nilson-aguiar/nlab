@@ -33,3 +33,21 @@ spec:
           annotations:
             summary: "ArgoCD metrics (argocd_app_info) are missing"
             description: "No argocd_app_info metrics have been scraped for 15 minutes."
+
+        - alert: ArgoCDClusterDisconnected
+          expr: argocd_cluster_connection_status == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "ArgoCD lost connectivity to cluster {{ $labels.server }}"
+            description: "ArgoCD cluster connection status for {{ $labels.server }} has been disconnected (0) for 5 minutes."
+
+        - alert: ArgoCDAppSyncFailed
+          expr: sum by (name, project, phase) (increase(argocd_app_sync_total{phase=~"Error|Failed"}[15m])) > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "ArgoCD app {{ $labels.name }} sync {{ $labels.phase }}"
+            description: "ArgoCD application {{ $labels.name }} (project {{ $labels.project }}) recorded {{ printf \"%.0f\" $value }} {{ $labels.phase }} sync attempt(s) in the last 15 minutes."

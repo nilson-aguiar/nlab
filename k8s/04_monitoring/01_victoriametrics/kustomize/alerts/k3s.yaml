@@ -1,0 +1,49 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: homelab-k3s-alerts
+  namespace: monitoring
+spec:
+  groups:
+    - name: homelab-k3s
+      rules:
+        # Filter job="kubelet" across k3s_* rules to deduplicate the 5 control-plane scrape endpoints per node.
+        - alert: K3sCertificateExpiringSoon
+          expr: min by (node, subject) (k3s_certificate_expiration_seconds{job="kubelet"}) < 2592000
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            dashboard: "https://grafana.local.naguiar.dev/d/certs-k3s-hygiene"
+            summary: "k3s certificate {{ $labels.subject }} on {{ $labels.node }} expires in {{ $value | humanizeDuration }}"
+            description: "k3s internal certificate {{ $labels.subject }} on {{ $labels.node }} has less than 30 days remaining ({{ $value | humanizeDuration }})."
+
+        - alert: K3sCertificateExpiringCritical
+          expr: min by (node, subject) (k3s_certificate_expiration_seconds{job="kubelet"}) < 604800
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            dashboard: "https://grafana.local.naguiar.dev/d/certs-k3s-hygiene"
+            summary: "k3s certificate {{ $labels.subject }} on {{ $labels.node }} expires in {{ $value | humanizeDuration }}"
+            description: "k3s internal certificate {{ $labels.subject }} on {{ $labels.node }} has less than 7 days remaining ({{ $value | humanizeDuration }}); auto-rotation may have failed."
+
+        - alert: K3sEtcdSnapshotSaveFailed
+          expr: sum by (node, status) (increase(k3s_etcd_snapshot_save_duration_seconds_count{job="kubelet", status!="success"}[1h])) > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            dashboard: "https://grafana.local.naguiar.dev/d/certs-k3s-hygiene"
+            summary: "k3s etcd snapshot save failed on {{ $labels.node }} (status: {{ $labels.status }})"
+            description: "k3s recorded {{ printf \"%.0f\" $value }} failed etcd snapshot save(s) on {{ $labels.node }} in the last hour."
+
+        - alert: K3sEtcdSnapshotStale
+          expr: sum by (node) (increase(k3s_etcd_snapshot_save_duration_seconds_count{job="kubelet", status="success"}[26h])) < 1
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            dashboard: "https://grafana.local.naguiar.dev/d/certs-k3s-hygiene"
+            summary: "No successful k3s etcd snapshot on {{ $labels.node }} in 26h"
+            description: "Node {{ $labels.node }} has recorded {{ printf \"%.0f\" $value }} successful k3s etcd snapshot saves over the last 26 hours."

@@ -1,0 +1,65 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: homelab-ingress-alerts
+  namespace: monitoring
+spec:
+  groups:
+    - name: homelab-ingress
+      rules:
+        - alert: TraefikTLSCertExpiringSoon
+          expr: min by (cn, sans) (traefik_tls_certs_not_after - time()) < 1209600
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            dashboard: "https://grafana.local.naguiar.dev/d/certs-k3s-hygiene"
+            summary: "Traefik TLS certificate {{ $labels.cn }} expires in {{ $value | humanizeDuration }}"
+            description: "Certificate {{ $labels.cn }} (SANs: {{ $labels.sans }}) served by Traefik expires in {{ $value | humanizeDuration }} (<14d). Check cert-manager and Reflector."
+
+        - alert: TraefikTLSCertExpiringCritical
+          expr: min by (cn, sans) (traefik_tls_certs_not_after - time()) < 432000
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            dashboard: "https://grafana.local.naguiar.dev/d/certs-k3s-hygiene"
+            summary: "Traefik TLS certificate {{ $labels.cn }} expires critically soon ({{ $value | humanizeDuration }})"
+            description: "Certificate {{ $labels.cn }} (SANs: {{ $labels.sans }}) served by Traefik expires in {{ $value | humanizeDuration }} (<5d)."
+
+        - alert: TraefikHigh5xxErrorRate
+          expr: >-
+            (
+              sum by (entrypoint) (rate(traefik_entrypoint_requests_total{entrypoint=~"web|websecure", code=~"5.."}[5m]))
+              /
+              clamp_min(sum by (entrypoint) (rate(traefik_entrypoint_requests_total{entrypoint=~"web|websecure"}[5m])), 0.001)
+            ) > 0.05
+            and
+            sum by (entrypoint) (increase(traefik_entrypoint_requests_total{entrypoint=~"web|websecure", code=~"5.."}[5m])) >= 10
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            dashboard: "https://grafana.local.naguiar.dev/d/traefik-ingress-overview"
+            summary: "Traefik entrypoint {{ $labels.entrypoint }} high 5xx rate ({{ $value | humanizePercentage }})"
+            description: "Traefik {{ $labels.entrypoint }} entrypoint has returned >5% 5xx responses ({{ $value | humanizePercentage }}) with >=10 5xx requests over 5 minutes."
+
+        - alert: TraefikConfigReloadStorm
+          expr: max by (node) (label_move(increase(traefik_config_reloads_total[15m]), "k8s.node.name", "node")) > 60
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            dashboard: "https://grafana.local.naguiar.dev/d/traefik-ingress-overview"
+            summary: "Traefik configuration reload storm on {{ $labels.node }} ({{ printf \"%.0f\" $value }} reloads/15m)"
+            description: "Traefik pod on {{ $labels.node }} reloaded dynamic configuration {{ printf \"%.0f\" $value }} times in 15 minutes."
+
+        - alert: TraefikMetricsMissing
+          expr: absent(traefik_entrypoint_requests_total) == 1
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            dashboard: "https://grafana.local.naguiar.dev/d/traefik-ingress-overview"
+            summary: "Traefik OTLP metrics (traefik_entrypoint_requests_total) are missing"
+            description: "No traefik_entrypoint_requests_total metrics have been ingested via OTLP for 15 minutes."

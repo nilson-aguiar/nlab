@@ -42,3 +42,112 @@ spec:
           annotations:
             summary: "Node {{ $labels.node }} NVMe ({{ $labels.chip }}) temperature is critically high ({{ printf \"%.1f\" $value }}°C)"
             description: "NVMe drive {{ $labels.chip }} on {{ $labels.node }} ({{ $labels.instance }}) has exceeded 75°C for 2 minutes (current: {{ printf \"%.1f\" $value }}°C, hardware crit: 84.85°C)."
+
+        - alert: NodeBtrfsDeviceErrors
+          expr: >-
+            max by (node, instance, device, type) (
+              label_replace(
+                (increase(node_btrfs_device_errors_total{job="node-exporter"}[15m]) > 0)
+                * on(instance) group_left(nodename) max by (instance, nodename) (node_uname_info{job="node-exporter"}),
+                "node", "$1", "nodename", "(.*)"
+              )
+            )
+          for: 0m
+          labels:
+            severity: critical
+          annotations:
+            dashboard: "https://grafana.local.naguiar.dev/d/node-hardware-btrfs-psi?var-node={{ $labels.node }}"
+            summary: "Node {{ $labels.node }} Btrfs {{ $labels.type }} error on /dev/{{ $labels.device }}"
+            description: "Btrfs device /dev/{{ $labels.device }} on {{ $labels.node }} ({{ $labels.instance }}) recorded {{ printf \"%.0f\" $value }} {{ $labels.type }} error(s) in the last 15 minutes."
+
+        - alert: NodeBtrfsMetadataExhaustion
+          # Require both >90% allocated metadata usage AND <2 GiB unallocated device space, since Btrfs
+          # normally fills allocated chunks to ~80-90% while unallocated space remains available.
+          expr: >-
+            max by (node, instance, uuid, device) (
+              label_replace(
+                (
+                  (node_btrfs_used_bytes{job="node-exporter", block_group_type="metadata"} / (node_btrfs_size_bytes{job="node-exporter", block_group_type="metadata"} > 0) > 0.90)
+                  and on(instance, uuid)
+                  (node_btrfs_device_unused_bytes{job="node-exporter"} < 2147483648)
+                )
+                * on(instance, uuid) group_left(device) max by (instance, uuid, device) (node_btrfs_device_size_bytes{job="node-exporter"} * 0 + 1)
+                * on(instance) group_left(nodename) max by (instance, nodename) (node_uname_info{job="node-exporter"}),
+                "node", "$1", "nodename", "(.*)"
+              )
+            )
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            dashboard: "https://grafana.local.naguiar.dev/d/node-hardware-btrfs-psi?var-node={{ $labels.node }}"
+            summary: "Node {{ $labels.node }} Btrfs metadata chunk exhaustion on /dev/{{ $labels.device }}"
+            description: "Btrfs filesystem {{ $labels.uuid }} (/dev/{{ $labels.device }}) on {{ $labels.node }} has metadata usage at {{ $value | humanizePercentage }} with <2 GiB unallocated space remaining."
+
+        - alert: NodeHardwareTempAlarm
+          expr: >-
+            max by (node, instance, chip, sensor) (
+              label_replace(
+                (node_hwmon_temp_alarm{job="node-exporter"} > 0)
+                * on(instance) group_left(nodename) max by (instance, nodename) (node_uname_info{job="node-exporter"}),
+                "node", "$1", "nodename", "(.*)"
+              )
+            )
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            dashboard: "https://grafana.local.naguiar.dev/d/node-hardware-btrfs-psi?var-node={{ $labels.node }}"
+            summary: "Node {{ $labels.node }} hardware temperature alarm triggered ({{ $labels.chip }}/{{ $labels.sensor }})"
+            description: "Firmware hardware thermal alarm flag (node_hwmon_temp_alarm) fired for {{ $labels.chip }} {{ $labels.sensor }} on {{ $labels.node }} ({{ $labels.instance }})."
+
+        - alert: NodeMemoryPressureStalled
+          expr: >-
+            max by (node, instance) (
+              label_replace(
+                (rate(node_pressure_memory_stalled_seconds_total{job="node-exporter"}[5m]) > 0.10)
+                * on(instance) group_left(nodename) max by (instance, nodename) (node_uname_info{job="node-exporter"}),
+                "node", "$1", "nodename", "(.*)"
+              )
+            )
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            dashboard: "https://grafana.local.naguiar.dev/d/node-hardware-btrfs-psi?var-node={{ $labels.node }}"
+            summary: "Node {{ $labels.node }} experiencing sustained memory PSI stall ({{ $value | humanizePercentage }})"
+            description: "Full memory stall pressure on {{ $labels.node }} ({{ $labels.instance }}) has exceeded 10% for 10 minutes ({{ $value | humanizePercentage }}), indicating thrashing before OOM."
+
+        - alert: NodeCPUPressureHigh
+          expr: >-
+            max by (node, instance) (
+              label_replace(
+                (rate(node_pressure_cpu_waiting_seconds_total{job="node-exporter"}[5m]) > 0.50)
+                * on(instance) group_left(nodename) max by (instance, nodename) (node_uname_info{job="node-exporter"}),
+                "node", "$1", "nodename", "(.*)"
+              )
+            )
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            dashboard: "https://grafana.local.naguiar.dev/d/node-hardware-btrfs-psi?var-node={{ $labels.node }}"
+            summary: "Node {{ $labels.node }} high CPU PSI waiting ({{ $value | humanizePercentage }})"
+            description: "CPU waiting pressure on {{ $labels.node }} ({{ $labels.instance }}) has exceeded 50% for 15 minutes ({{ $value | humanizePercentage }})."
+
+        - alert: NodeConntrackPacketDrops
+          expr: >-
+            max by (node, instance) (
+              label_replace(
+                (increase(node_nf_conntrack_stat_drop{job="node-exporter"}[5m]) > 10)
+                * on(instance) group_left(nodename) max by (instance, nodename) (node_uname_info{job="node-exporter"}),
+                "node", "$1", "nodename", "(.*)"
+              )
+            )
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            dashboard: "https://grafana.local.naguiar.dev/d/node-hardware-btrfs-psi?var-node={{ $labels.node }}"
+            summary: "Node {{ $labels.node }} dropping packets in nf_conntrack ({{ printf \"%.0f\" $value }}/5m)"
+            description: "Kernel conntrack table on {{ $labels.node }} ({{ $labels.instance }}) dropped {{ printf \"%.0f\" $value }} packets in 5 minutes."
