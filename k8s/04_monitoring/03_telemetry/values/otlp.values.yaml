@@ -84,6 +84,15 @@ config:
             - 'set(severity_text, "WARN") where IsMatch(body, "(?i)(level=warn|\"level\":\"warn\"|\\sWARN\\s)")'
             - 'set(severity_text, "ERROR") where IsMatch(body, "(?i)(level=error|\"level\":\"error\"|\\sERROR\\s)")'
             - 'set(severity_text, "DEBUG") where IsMatch(body, "(?i)(level=debug|\"level\":\"debug\"|\\sDEBUG\\s)")'
+      metric_statements:
+        - context: resource
+          statements:
+            - 'delete_matching_keys(attributes, "^(process|os|telemetry\\.sdk)\\.")'
+            - 'delete_matching_keys(attributes, "^k8s\\..*\\.(uid|start_time)$")'
+            - 'delete_key(attributes, "container.id")'
+            - 'delete_key(attributes, "container.image.tags")'
+            - 'delete_key(attributes, "host.name")'
+            - 'delete_key(attributes, "service.instance.id")'
   exporters:
     otlphttp/openobserve:
       endpoint: http://open-observe.monitoring.svc.cluster.local:5080/api/default
@@ -103,7 +112,7 @@ config:
         exporters: [otlphttp/openobserve]
       metrics:
         receivers: [otlp]
-        processors: [k8s_attributes, memory_limiter, batch]
+        processors: [k8s_attributes, transform, memory_limiter, batch]
         exporters: [otlphttp/openobserve, otlphttp/victoriametrics]
       logs:
         receivers: [otlp, file_log]
