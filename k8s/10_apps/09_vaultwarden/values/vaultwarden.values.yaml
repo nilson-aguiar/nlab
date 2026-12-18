@@ -26,7 +26,7 @@ controllers:
       main:
         image:
           repository: vaultwarden/server
-          tag: latest
+          tag: 1.37.5
         env:
           DOMAIN: "https://vaultwarden.local.naguiar.dev"
           SIGNUPS_ALLOWED: "false"
@@ -66,6 +66,7 @@ persistence:
 rawResources:
   ingress-route:
     enabled: true
+    forceRename: vaultwarden
     manifest:
       apiVersion: traefik.io/v1alpha1
       kind: IngressRoute
@@ -84,3 +85,26 @@ rawResources:
                 port: 80
         tls:
           secretName: certificate-tls
+  network-policy:
+    enabled: true
+    manifest:
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      spec:
+        podSelector:
+          matchLabels:
+            app.kubernetes.io/instance: vaultwarden
+            app.kubernetes.io/name: vaultwarden
+        policyTypes:
+          - Ingress
+        ingress:
+          - from:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: traefik-system
+                podSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: traefik
+            ports:
+              - protocol: TCP
+                port: 80

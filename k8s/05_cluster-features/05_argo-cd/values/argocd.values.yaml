@@ -769,7 +769,9 @@ repoServer:
     - name: helmfile-plugin
       command:
         - /var/run/argocd/argocd-cmp-server
-      image: travisghansen/argo-cd-helmfile:latest
+      # Pinned by digest: upstream has no tagged release since v0.3.13 (2024-10);
+      # keeping :latest@sha256 stays immutable while letting Renovate track future digest updates.
+      image: travisghansen/argo-cd-helmfile:latest@sha256:aca0876bbb1dc76e50858364abe64dae72c8c93dc6496e2b5af103fd2c570fd6
       securityContext:
         runAsNonRoot: true
         runAsUser: 999

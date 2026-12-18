@@ -18,7 +18,7 @@ controllers:
           allowPrivilegeEscalation: true
         image:
           repository: busybox
-          tag: latest
+          tag: 1.38.0
         command: ["/bin/sh", "-c", "chown -R 1000:1000 /app/configs"]
       permissions-server:
         securityContext:
@@ -28,7 +28,7 @@ controllers:
           allowPrivilegeEscalation: true
         image:
           repository: busybox
-          tag: latest
+          tag: 1.38.0
         command: [ "/bin/sh", "-c", "chown -R 1000:1000 /app/server" ]
 
     containers:

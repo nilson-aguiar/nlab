@@ -83,7 +83,7 @@ db:
   #   vacuum: false
 
 externalPostgresql:
-  host: postgres.cloudnative-pg.svc.cluster.local
+  host: postgres-rw.cloudnative-pg.svc.cluster.local
   port: 5432
   database: n8n
 
