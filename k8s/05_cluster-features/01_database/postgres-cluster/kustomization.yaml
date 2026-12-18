@@ -5,8 +5,8 @@ resources:
   - backup-prune.yaml
   - cluster.yaml
   - custom-monitoring.yaml
+  - networkpolicy.yaml
   - scheduled-backup.yaml
-  - service.yaml
   - superuser-secret.yaml
   - vmrule.yaml
 
