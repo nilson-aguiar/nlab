@@ -364,10 +364,9 @@ in
     };
   };
 
-  # Canary host firewall rollout: enable on homelab-0 first; flip to `true`
-  # cluster-wide after verifying k3s/etcd, Flannel, MetalLB, Longhorn, and scrapes.
+  # Host firewall enabled across all cluster nodes (canary validated on homelab-0).
   networking.firewall = {
-    enable = meta.hostname == "homelab-0";
+    enable = true;
     # Keep loose RPF so MetalLB L2 and Flannel asymmetric traffic is not dropped.
     checkReversePath = "loose";
     logReversePathDrops = true;
