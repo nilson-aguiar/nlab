@@ -137,6 +137,10 @@ in
   boot.kernel.sysctl."net.bridge.bridge-nf-call-iptables" = 1;
   boot.kernel.sysctl."net.bridge.bridge-nf-call-ip6tables" = 1;
   boot.kernel.sysctl."net.ipv4.ip_forward" = 1;
+  # Prevent stateful firewall conntrack from expiring Matter/Thread UDP
+  # subscriptions (kernel defaults 30s/120s cause periodic liveness timeouts).
+  boot.kernel.sysctl."net.netfilter.nf_conntrack_udp_timeout" = 300;
+  boot.kernel.sysctl."net.netfilter.nf_conntrack_udp_timeout_stream" = 1800;
 
   networking.hostName = meta.hostname; # Define your hostname.
   # Static cluster node entries so k3s server joins (--server https://homelab-0/1:6443)
@@ -390,6 +394,11 @@ in
       for node_ip in 192.168.1.100 192.168.1.101 192.168.1.102; do
         iptables -A nixos-fw -s "$node_ip/32" -j nixos-fw-accept
       done
+      # Allow Matter/Thread UDP device reports from local LAN/ULA/link-local subnets
+      # (python-matter-server binds ephemeral UDP ports while devices originate on 5540).
+      iptables -A nixos-fw -s 192.168.1.0/24 -p udp --sport 5540 -j nixos-fw-accept
+      ip6tables -A nixos-fw -s fd00::/8 -p udp --sport 5540 -j nixos-fw-accept
+      ip6tables -A nixos-fw -s fe80::/10 -p udp --sport 5540 -j nixos-fw-accept
     '';
   };
   hardware.bluetooth.enable = true;
