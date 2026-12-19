@@ -399,6 +399,15 @@ in
       iptables -A nixos-fw -s 192.168.1.0/24 -p udp --sport 5540 -j nixos-fw-accept
       ip6tables -A nixos-fw -s fd00::/8 -p udp --sport 5540 -j nixos-fw-accept
       ip6tables -A nixos-fw -s fe80::/10 -p udp --sport 5540 -j nixos-fw-accept
+      # Skip conntrack for stateless IGMP (proto 2): rapid multicast joins/leaves across
+      # interfaces/CPUs collide in nf_conntrack_confirm() (insert_failed/drop) because
+      # generic L4 tracking has no ports and IGMP never receives symmetric replies.
+      iptables -w -t raw -C OUTPUT -p igmp -j CT --notrack 2>/dev/null || iptables -w -t raw -A OUTPUT -p igmp -j CT --notrack
+      iptables -w -t raw -C PREROUTING -p igmp -j CT --notrack 2>/dev/null || iptables -w -t raw -A PREROUTING -p igmp -j CT --notrack
+    '';
+    extraStopCommands = ''
+      iptables -w -t raw -D OUTPUT -p igmp -j CT --notrack 2>/dev/null || true
+      iptables -w -t raw -D PREROUTING -p igmp -j CT --notrack 2>/dev/null || true
     '';
   };
   hardware.bluetooth.enable = true;

@@ -26,6 +26,10 @@ controllers:
           LISTEN_ADDR: 0.0.0.0
           PUID: "20211"
           PGID: "20211"
+          # Disable AVAHISCAN: upstream avahi_scan.py creates/closes a Zeroconf() instance
+          # per device in a loop (without using it, always returning 0 entries on Alpine/musl),
+          # triggering IGMPv3 join/leave storms and nf_conntrack insert_failed drops.
+          APP_CONF_OVERRIDE: '{"AVAHISCAN_RUN":"disabled"}'
         ports:
           - name: http
             containerPort: *port
