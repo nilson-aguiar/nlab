@@ -3,7 +3,7 @@
 - **Priority**: Low
 - **Category**: Security
 - **Type**: GitOps PR + NixOS Rebuild
-- **Status**: In Progress (Parts A & C merged & validated; Part B NixOS in PR — canary firewall gated on homelab-0)
+- **Status**: In Progress (Parts A & C done; Part B rolled out in 3daf9f7, cluster-wide firewall PR open)
 - **Related Files**:
   - [nixos/configuration.nix](../nixos/configuration.nix)
   - [k8s/10_apps/09_vaultwarden/values/vaultwarden.values.yaml](../k8s/10_apps/09_vaultwarden/values/vaultwarden.values.yaml)
@@ -41,13 +41,13 @@
 2. Pinned `travisghansen/argo-cd-helmfile:latest` -> `travisghansen/argo-cd-helmfile:latest@sha256:aca0876bbb1dc76e50858364abe64dae72c8c93dc6496e2b5af103fd2c570fd6` in [argocd.values.yaml](../k8s/05_cluster-features/05_argo-cd/values/argocd.values.yaml) (upstream has no tagged release since `v0.3.13` in 2024-10; digest pinning keeps it immutable while allowing Renovate digest updates).
 3. Pinned all 5 `busybox:latest` initContainers in `media-flix` to `busybox:1.38.0` (matching the live digest): `tdarr` (`permissions-config`, `permissions-server`), `tautulli` (`permissions-config`), `maintainerr` (`permissions-config`), and `seerr` (`permissions-config`).
 
-### Part B: Tighten NixOS Host Config ([nixos/configuration.nix](../nixos/configuration.nix) — In PR, Canary Firewall on `homelab-0`)
-1. **Canary NixOS firewall** gated to `homelab-0` (`networking.firewall.enable = meta.hostname == "homelab-0";`):
+### Part B: Tighten NixOS Host Config ([nixos/configuration.nix](../nixos/configuration.nix) — Rolled out in `3daf9f7`, Cluster-Wide Firewall PR Open)
+1. **NixOS host firewall** (`homelab-0` canary persisted & validated live; `networking.firewall.enable = true;` enabled cluster-wide in follow-up PR):
    - `checkReversePath = "loose"` and `logReversePathDrops = true` (prevents MetalLB L2 / Flannel asymmetric packet drops and logs any RPF drops).
    - `trustedInterfaces = [ "cni0" "flannel.1" ]` for CNI pod bridge and Flannel VXLAN overlay traffic.
    - LAN-accessible host ports: `22/tcp` (auto-opened by `services.openssh`), `6443/tcp` (k3s API / kube-vip VIP), `5353/udp` (mDNS for Matter/Thread), and `5540/udp` (Matter operational protocol).
    - Intra-node allowlist via `networking.firewall.extraCommands` (`192.168.1.100`, `192.168.1.101`, `192.168.1.102`) covering etcd `2379–2381`, Flannel VXLAN `8472/udp`, MetalLB speaker `7946` + `9120`, kubelet/k3s metrics `10249`/`10250`/`10257`/`10259`, node-exporter `9100`, kube-vip `2112`, Matter WS `5580`, and NetAlertX `20211` without exposing them to the rest of the LAN.
-   - **Follow-up**: After validating `homelab-0` live with `nixos-rebuild test`/`switch`, flip `enable = true;` cluster-wide in a subsequent PR.
+   - **Rollout**: Rebuild `homelab-1` and `homelab-2` one node at a time (`nixos-rebuild switch`) and verify firewall enforcement live before marking Action 13 complete.
 2. **Restricted kubeconfig permissions**: changed `--write-kubeconfig-mode "0644"` to `"0600"` (`kube-vip` runs as root/hostPath and is unaffected).
 3. **Hardened SSH** (kept both existing authorized keys, including the `"home"` `ssh-rsa` key, to avoid lockout):
    ```nix
