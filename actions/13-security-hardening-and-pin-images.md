@@ -3,7 +3,7 @@
 - **Priority**: Low
 - **Category**: Security
 - **Type**: GitOps PR + NixOS Rebuild
-- **Status**: In Progress (Parts A & C done; Part B rolled out in 3daf9f7, cluster-wide firewall PR open)
+- **Status**: Done (2026-12-19)
 - **Related Files**:
   - [nixos/configuration.nix](../nixos/configuration.nix)
   - [k8s/10_apps/09_vaultwarden/values/vaultwarden.values.yaml](../k8s/10_apps/09_vaultwarden/values/vaultwarden.values.yaml)
@@ -41,13 +41,13 @@
 2. Pinned `travisghansen/argo-cd-helmfile:latest` -> `travisghansen/argo-cd-helmfile:latest@sha256:aca0876bbb1dc76e50858364abe64dae72c8c93dc6496e2b5af103fd2c570fd6` in [argocd.values.yaml](../k8s/05_cluster-features/05_argo-cd/values/argocd.values.yaml) (upstream has no tagged release since `v0.3.13` in 2024-10; digest pinning keeps it immutable while allowing Renovate digest updates).
 3. Pinned all 5 `busybox:latest` initContainers in `media-flix` to `busybox:1.38.0` (matching the live digest): `tdarr` (`permissions-config`, `permissions-server`), `tautulli` (`permissions-config`), `maintainerr` (`permissions-config`), and `seerr` (`permissions-config`).
 
-### Part B: Tighten NixOS Host Config ([nixos/configuration.nix](../nixos/configuration.nix) — Rolled out in `3daf9f7`, Cluster-Wide Firewall PR Open)
-1. **NixOS host firewall** (`homelab-0` canary persisted & validated live; `networking.firewall.enable = true;` enabled cluster-wide in follow-up PR):
+### Part B: Tighten NixOS Host Config ([nixos/configuration.nix](../nixos/configuration.nix) — Done, merged in `3daf9f7` & `d38095f` & validated live)
+1. **NixOS host firewall** (`networking.firewall.enable = true;` persisted and validated live across `homelab-0`, `homelab-1`, and `homelab-2`):
    - `checkReversePath = "loose"` and `logReversePathDrops = true` (prevents MetalLB L2 / Flannel asymmetric packet drops and logs any RPF drops).
    - `trustedInterfaces = [ "cni0" "flannel.1" ]` for CNI pod bridge and Flannel VXLAN overlay traffic.
    - LAN-accessible host ports: `22/tcp` (auto-opened by `services.openssh`), `6443/tcp` (k3s API / kube-vip VIP), `5353/udp` (mDNS for Matter/Thread), and `5540/udp` (Matter operational protocol).
    - Intra-node allowlist via `networking.firewall.extraCommands` (`192.168.1.100`, `192.168.1.101`, `192.168.1.102`) covering etcd `2379–2381`, Flannel VXLAN `8472/udp`, MetalLB speaker `7946` + `9120`, kubelet/k3s metrics `10249`/`10250`/`10257`/`10259`, node-exporter `9100`, kube-vip `2112`, Matter WS `5580`, and NetAlertX `20211` without exposing them to the rest of the LAN.
-   - **Rollout**: Rebuild `homelab-1` and `homelab-2` one node at a time (`nixos-rebuild switch`) and verify firewall enforcement live before marking Action 13 complete.
+   - **Validated (2026-12-19)**: `firewall`, `sshd`, and `k3s` active and persisted on all 3 nodes; `k3s.yaml` `0600`; LAN access restricted to `22`/`6443` (and `5353`/`5540` UDP), with `2379`, `9100`, `10250`, `20211`, and `5580` blocked from LAN; `52/52` VictoriaMetrics targets `up`; `36/36` Longhorn volumes healthy; `3/3` CNPG instances healthy; `35/35` ArgoCD apps Synced/Healthy.
 2. **Restricted kubeconfig permissions**: changed `--write-kubeconfig-mode "0644"` to `"0600"` (`kube-vip` runs as root/hostPath and is unaffected).
 3. **Hardened SSH** (kept both existing authorized keys, including the `"home"` `ssh-rsa` key, to avoid lockout):
    ```nix
@@ -79,3 +79,4 @@
 
 - **Firewall lockout / split-brain risk**: Never enable `networking.firewall.enable = true` across all 3 nodes simultaneously. Test on `homelab-0` first with a local/console recovery plan, verify Flannel VXLAN (`8472/udp`), etcd (`2379-2380/tcp`), kubelet (`10250/tcp`), Longhorn instance-manager/iSCSI ports, and MetalLB speaker (`7946`) all pass between nodes before rolling to `homelab-1` and `homelab-2`.
 - **Flannel/CNI check**: Ensure `networking.firewall.trustedInterfaces = [ "flannel.1" "cni0" ];` (and Longhorn/MetalLB requirements) are properly configured so pod-to-pod and pod-to-service traffic isn't dropped.
+- **Post-rollout follow-up (Matter UDP subscriptions)**: After enabling the firewall on `homelab-2`, `matter-server` began logging recurring `Subscription Liveness timeout` errors on all 6 Matter nodes (`1`, `6`, `7`, `8`, `9`, `10`) followed by immediate re-subscription. Follow up in a targeted NixOS PR to raise `net.netfilter.nf_conntrack_udp_timeout` / `nf_conntrack_udp_timeout_stream` and permit inbound UDP `--sport 5540` from local Thread/LAN subnets (`fd00::/8`, `fe80::/10`, `192.168.1.0/24`).
