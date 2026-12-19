@@ -1,0 +1,34 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: matter-alerts
+spec:
+  groups:
+    - name: matter
+      rules:
+        - alert: MatterServerDown
+          expr: absent(kube_pod_status_ready{namespace="home-assistant", pod=~"matter-server-.*", condition="true"} == 1)
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Matter server pod is not ready"
+            description: "No ready matter-server pod has been observed in namespace home-assistant for 5 minutes."
+
+        - alert: MatterSubscriptionTimeoutsHigh
+          expr: sum(increase(matter_subscription_timeouts_total[15m])) > 5
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Matter server experiencing recurring subscription timeouts ({{ printf \"%.0f\" $value }} in 15m)"
+            description: "matter-server logged {{ printf \"%.0f\" $value }} Subscription Liveness timeouts over the last 15 minutes (check Thread/IPv6 routing, host firewall, or conntrack UDP timeouts)."
+
+        - alert: MatterChipErrorsHigh
+          expr: sum(increase(matter_chip_errors_total[15m])) > 10
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Matter server elevated CHIP_ERROR rate ({{ printf \"%.0f\" $value }} in 15m)"
+            description: "matter-server logged {{ printf \"%.0f\" $value }} CHIP_ERROR events over the last 15 minutes."

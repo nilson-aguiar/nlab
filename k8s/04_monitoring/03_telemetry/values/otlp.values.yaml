@@ -65,6 +65,12 @@ config:
         grpc: {}
         http: {}
   processors:
+    batch:
+      send_batch_size: 1024
+      send_batch_max_size: 2048
+      timeout: 5s
+    delta_to_cumulative:
+      max_stale: 30m
     filter/noisy:
       error_mode: ignore
       traces:
@@ -72,18 +78,52 @@ config:
           - 'attributes["http.route"] == "/ping" or attributes["http.route"] == "/healthz" or attributes["http.route"] == "/readyz"'
       logs:
         log_record:
-          - 'IsMatch(body, ".*(ping|healthz|readyz|metrics).*")'
-          - 'IsMatch(body, ".*config::axum::middlewares::access_log.*POST /api/default/v1/.*")'
+          - 'IsString(body) and IsMatch(body, "(GET|HEAD)\\s+/(ping|healthz|readyz|livez|metrics)(\\?|\\s|\"|$)")'
+          - 'IsString(body) and IsMatch(body, "config::axum::middlewares::access_log.*POST /api/default/v1/")'
     transform:
       error_mode: ignore
       log_statements:
+        - context: resource
+          statements:
+            # Strip high-cardinality/redundant UIDs and metadata from logs (matching metrics).
+            - 'delete_matching_keys(attributes, "^(process|os|telemetry\\.sdk)\\.")'
+            - 'delete_matching_keys(attributes, "^k8s\\..*\\.(uid|start_time)$")'
+            - 'delete_key(attributes, "container.id")'
+            - 'delete_key(attributes, "container.image.tags")'
+            - 'delete_key(attributes, "host.name")'
+            - 'delete_key(attributes, "service.instance.id")'
         - context: log
           statements:
+            # 1. Strip ANSI color escape codes before parsing and storage.
+            - 'replace_pattern(body, "\\x1b\\[[0-9;]*[a-zA-Z]", "") where IsString(body)'
+            # 2. Parse JSON logs into attributes and promote message text to body to avoid duplicating raw JSON.
             - 'merge_maps(attributes, ParseJSON(body), "upsert") where IsString(body) and IsMatch(body, "^\\s*\\{")'
-            - 'set(severity_text, "INFO") where IsMatch(body, "(?i)(level=info|\"level\":\"info\"|\\sINFO\\s)")'
-            - 'set(severity_text, "WARN") where IsMatch(body, "(?i)(level=warn|\"level\":\"warn\"|\\sWARN\\s)")'
-            - 'set(severity_text, "ERROR") where IsMatch(body, "(?i)(level=error|\"level\":\"error\"|\\sERROR\\s)")'
-            - 'set(severity_text, "DEBUG") where IsMatch(body, "(?i)(level=debug|\"level\":\"debug\"|\\sDEBUG\\s)")'
+            - 'set(body, attributes["msg"]) where IsString(attributes["msg"])'
+            - 'set(body, attributes["message"]) where IsString(attributes["message"]) and attributes["msg"] == nil'
+            - 'delete_key(attributes, "msg") where attributes["msg"] != nil'
+            - 'delete_key(attributes, "message") where attributes["message"] != nil'
+            # 3. Classify severity from structured JSON attributes first.
+            - 'set(severity_text, "FATAL") where severity_text == "" and IsString(attributes["level"]) and IsMatch(attributes["level"], "(?i)^(fatal|critical|crit|panic|dpanic)$")'
+            - 'set(severity_text, "ERROR") where severity_text == "" and IsString(attributes["level"]) and IsMatch(attributes["level"], "(?i)^(error|err)$")'
+            - 'set(severity_text, "WARN") where severity_text == "" and IsString(attributes["level"]) and IsMatch(attributes["level"], "(?i)^(warn|warning|wrn)$")'
+            - 'set(severity_text, "INFO") where severity_text == "" and IsString(attributes["level"]) and IsMatch(attributes["level"], "(?i)^(info|inf)$")'
+            - 'set(severity_text, "DEBUG") where severity_text == "" and IsString(attributes["level"]) and IsMatch(attributes["level"], "(?i)^(debug|dbg|trace)$")'
+            - 'set(severity_text, "ERROR") where severity_text == "" and IsString(attributes["severity"]) and IsMatch(attributes["severity"], "(?i)^(error|err|fatal|critical)$")'
+            - 'set(severity_text, "WARN") where severity_text == "" and IsString(attributes["severity"]) and IsMatch(attributes["severity"], "(?i)^(warn|warning)$")'
+            - 'set(severity_text, "INFO") where severity_text == "" and IsString(attributes["severity"]) and IsMatch(attributes["severity"], "(?i)^info$")'
+            - 'set(severity_text, "DEBUG") where severity_text == "" and IsString(attributes["severity"]) and IsMatch(attributes["severity"], "(?i)^(debug|trace)$")'
+            # 4. Fallback for plain-text logs (case-sensitive uppercase tokens + logfmt + klog)
+            #    so INFO prose mentioning "Error" (e.g. "CHIP Error") is not misclassified as ERROR.
+            - 'set(severity_text, "ERROR") where severity_text == "" and IsString(body) and IsMatch(body, "(^|\\s|\\[)(CHIP_ERROR|FATAL|CRITICAL|ERROR|ERR)(\\]|\\s|:|$)|(?i)\\blevel=(error|err|fatal|critical)\\b|^E\\d{4}\\s")'
+            - 'set(severity_text, "WARN") where severity_text == "" and IsString(body) and IsMatch(body, "(^|\\s|\\[)(WARNING|WARN|WRN)(\\]|\\s|:|$)|(?i)\\blevel=(warn|warning)\\b|^W\\d{4}\\s")'
+            - 'set(severity_text, "INFO") where severity_text == "" and IsString(body) and IsMatch(body, "(^|\\s|\\[)(INFO|INF)(\\]|\\s|:|$)|(?i)\\blevel=info\\b|^I\\d{4}\\s")'
+            - 'set(severity_text, "DEBUG") where severity_text == "" and IsString(body) and IsMatch(body, "(^|\\s|\\[)(DEBUG|DBG|TRACE)(\\]|\\s|:|$)|(?i)\\blevel=(debug|trace)\\b")'
+            # 5. Populate OTLP severity_number alongside severity_text.
+            - 'set(severity_number, SEVERITY_NUMBER_FATAL) where severity_text == "FATAL"'
+            - 'set(severity_number, SEVERITY_NUMBER_ERROR) where severity_text == "ERROR"'
+            - 'set(severity_number, SEVERITY_NUMBER_WARN) where severity_text == "WARN"'
+            - 'set(severity_number, SEVERITY_NUMBER_INFO) where severity_text == "INFO"'
+            - 'set(severity_number, SEVERITY_NUMBER_DEBUG) where severity_text == "DEBUG"'
       metric_statements:
         - context: resource
           statements:
@@ -93,6 +133,17 @@ config:
             - 'delete_key(attributes, "container.image.tags")'
             - 'delete_key(attributes, "host.name")'
             - 'delete_key(attributes, "service.instance.id")'
+  connectors:
+    count:
+      logs:
+        matter_subscription_timeouts_total:
+          description: "Count of Matter server subscription liveness timeouts"
+          conditions:
+            - 'resource.attributes["k8s.container.name"] == "matter-server" and IsString(body) and IsMatch(body, "Subscription Liveness timeout")'
+        matter_chip_errors_total:
+          description: "Count of Matter server CHIP_ERROR log events"
+          conditions:
+            - 'resource.attributes["k8s.container.name"] == "matter-server" and IsString(body) and IsMatch(body, "\\bCHIP_ERROR\\b")'
   exporters:
     otlphttp/openobserve:
       endpoint: http://open-observe.monitoring.svc.cluster.local:5080/api/default
@@ -108,13 +159,17 @@ config:
     pipelines:
       traces:
         receivers: [otlp]
-        processors: [k8s_attributes, filter/noisy, memory_limiter, batch]
+        processors: [memory_limiter, k8s_attributes, filter/noisy, batch]
         exporters: [otlphttp/openobserve]
       metrics:
         receivers: [otlp]
-        processors: [k8s_attributes, transform, memory_limiter, batch]
+        processors: [memory_limiter, k8s_attributes, transform, batch]
         exporters: [otlphttp/openobserve, otlphttp/victoriametrics]
+      metrics/logs:
+        receivers: [count]
+        processors: [memory_limiter, delta_to_cumulative, transform, batch]
+        exporters: [otlphttp/victoriametrics]
       logs:
         receivers: [otlp, file_log]
-        processors: [k8s_attributes, filter/noisy, transform, memory_limiter, batch]
-        exporters: [otlphttp/openobserve]
+        processors: [memory_limiter, filter/noisy, k8s_attributes, transform, batch]
+        exporters: [otlphttp/openobserve, count]
