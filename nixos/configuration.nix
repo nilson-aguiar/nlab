@@ -112,7 +112,6 @@ in
     age.keyFile ="/home/naguiar/.config/sops/age/keys.txt";
 
     secrets = {
-      "k3s/token" = { };
       "k3s/tokenFile" = { };
     };
   };
@@ -214,8 +213,7 @@ in
     role = "server";
     tokenFile = config.sops.secrets."k3s/tokenFile".path;
     extraFlags = toString ([
-	    "--write-kubeconfig-mode \"0644\""
-	    "--cluster-init"
+	    "--write-kubeconfig-mode \"0600\""
 	    "--disable servicelb"
 	    "--disable traefik"
 	    "--disable local-storage"
@@ -356,14 +354,45 @@ in
 
   # List services that you want to enable:
 
-  # Enable the OpenSSH daemon.
-  services.openssh.enable = true;
+  # Enable and harden the OpenSSH daemon (key-only auth, no root login).
+  services.openssh = {
+    enable = true;
+    settings = {
+      PasswordAuthentication = false;
+      KbdInteractiveAuthentication = false;
+      PermitRootLogin = "no";
+    };
+  };
 
-  # Open ports in the firewall.
-  # networking.firewall.allowedTCPPorts = [ 80 ];
-  # networking.firewall.allowedUDPPorts = [ ... ];
-  # Or disable the firewall altogether.
-  networking.firewall.enable = false;
+  # Canary host firewall rollout: enable on homelab-0 first; flip to `true`
+  # cluster-wide after verifying k3s/etcd, Flannel, MetalLB, Longhorn, and scrapes.
+  networking.firewall = {
+    enable = meta.hostname == "homelab-0";
+    # Keep loose RPF so MetalLB L2 and Flannel asymmetric traffic is not dropped.
+    checkReversePath = "loose";
+    logReversePathDrops = true;
+    # Trust CNI pod bridge and Flannel VXLAN overlay interfaces.
+    trustedInterfaces = [ "cni0" "flannel.1" ];
+    # LAN-accessible host ports (SSH 22/tcp is auto-opened by services.openssh).
+    allowedTCPPorts = [
+      6443 # k3s API server / kube-vip VIP
+    ];
+    allowedUDPPorts = [
+      5353 # mDNS (Matter/Thread discovery)
+      5540 # Matter operational protocol
+    ];
+    # Trust inter-node traffic strictly between the 3 cluster nodes (covers etcd
+    # 2379-2381, Flannel VXLAN 8472/udp, MetalLB speaker 7946+9120, kubelet/k3s
+    # metrics 10249/10250/10257/10259, node-exporter 9100, kube-vip 2112,
+    # Matter WS 5580, and NetAlertX 20211 without exposing them to the rest of the LAN).
+    # Note: extraCommands runs right before `nixos-fw-log-refuse` in NixOS's iptables
+    # firewall, and `nixos-fw` is automatically flushed on reload/stop.
+    extraCommands = ''
+      for node_ip in 192.168.1.100 192.168.1.101 192.168.1.102; do
+        iptables -A nixos-fw -s "$node_ip/32" -j nixos-fw-accept
+      done
+    '';
+  };
   hardware.bluetooth.enable = true;
   
 
