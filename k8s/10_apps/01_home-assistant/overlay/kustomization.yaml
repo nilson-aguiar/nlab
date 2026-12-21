@@ -16,7 +16,7 @@ images:
   - name: koenkk/zigbee2mqtt
     newTag: 2.14.4
   - name: ghcr.io/esphome/esphome
-    newTag: 2026.12.1
+    newTag: 2026.12.2
 
 #patches:
 #- patch: |-
