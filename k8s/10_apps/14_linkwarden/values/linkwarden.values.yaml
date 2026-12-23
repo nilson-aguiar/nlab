@@ -27,7 +27,7 @@ controllers:
       app:
         image:
           repository: ghcr.io/linkwarden/linkwarden
-          tag: v2.17.0
+          tag: v2.18.0
           pullPolicy: IfNotPresent
         env:
           TZ: Europe/Amsterdam
