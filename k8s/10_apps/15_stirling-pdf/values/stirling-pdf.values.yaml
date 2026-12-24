@@ -8,7 +8,7 @@ controllers:
       app:
         image:
           repository: stirlingtools/stirling-pdf
-          tag: 3.6.2
+          tag: 3.6.3
           pullPolicy: IfNotPresent
         env:
           TZ: Europe/Amsterdam
