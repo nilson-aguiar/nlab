@@ -1,7 +1,7 @@
 qbittorrent:
   image:
     repository: linuxserver/qbittorrent
-    tag: 5.3.1
+    tag: 5.3.2
   vpn:
     enabled: true
     country: Netherlands
