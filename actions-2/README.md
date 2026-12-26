@@ -14,7 +14,7 @@ Each file is designed to be tackled independently in a separate session as a Git
 
 | Status | # | Action | Priority | Type | Summary |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| - [ ] | 01 | [Back Up Home Assistant, Paperless & Plan 3-2-1 Off-Site Backups](./01-backup-home-assistant-paperless-and-offsite-321.md) | Critical | GitOps PR + NAS | Move Home Assistant stack PVCs off `secondary` (`k8s-nobkp`), add Paperless `document_exporter` CronJob to `backup`, review `nbot`, and add off-site 3-2-1 replication beyond the single Synology DS412+ NAS. |
+| - [ ] | 01 | [Back Up Home Assistant Stack, Clean Up Paperless & Harden NAS Hyper Backup](./01-backup-home-assistant-paperless-and-offsite-321.md) | Critical | GitOps PR + NAS | Reschedule Synology Hyper Backup (`Google Drive 1`) off `04:40` collision, enable integrity check & review encryption, migrate HA stack PVCs to `longhorn`, uncheck `paperless-consume`, review `paperless-export` & `nbot`. |
 | - [ ] | 02 | [Fix Traefik MetalLB Warning, TLS Centralization & Ingress Hardening](./02-fix-traefik-metallb-tls-and-ingress-hardening.md) | Critical | GitOps PR + Live Patch | Clear active MetalLB `LoadBalancerFailed` on `ingress-traefik-internal`, remove global `insecureSkipVerify` & unused `sablier`, fix `certificate-cloudflare` values bug & centralize TLS in a `traefik-system` `TLSStore`, add `TLSOption` + `accessLog` + `trustedIPs`, fix `cloudflared` origin/logLevel, switch `ds412` to HTTPS. |
 | - [ ] | 03 | [Add ArgoCD Cascade-Delete Guardrails & Tune CMP Sidecar](./03-argocd-cascade-delete-guardrails-and-cmp-tuning.md) | High | GitOps PR | Set `crds.keep: true`, remove `resources-finalizer` from stateful/infra Apps, strip static `pre-delete-finalizer`s, fix `networking.yaml` `metallb-system` bootstrap, add resources/securityContext to `helmfile-plugin`, stop re-running `helmfile init --force`, bump tight limits, standardize `syncOptions`/`retry` & `AppProject`s. |
 | - [ ] | 04 | [Harden PostgreSQL Least Privilege, DR Secrets & Sizing](./04-database-least-privilege-dr-secrets-and-tuning.md) | High | GitOps PR + Maintenance | Fix false `BACKUP_AND_RESTORE.md:247` DR claim & back up `postgres-superuser`, stop reflecting `postgres-superuser` into 10 namespaces (migrate to CNPG `Database` CRDs + `managed.roles`), pin PG 17 image, evaluate PgBouncer/memory sizing, enable operator `PodMonitor`, update stale `MAJOR_UPGRADE.md`, plan WAL/PITR & `postgres-3` placement. |
@@ -33,7 +33,7 @@ Each file is designed to be tackled independently in a separate session as a Git
 
 1. **Immediate Safety & Active Bugs**:
    - [02-fix-traefik-metallb-tls-and-ingress-hardening.md](./02-fix-traefik-metallb-tls-and-ingress-hardening.md) *(clears live `LoadBalancerFailed` warning and global `insecureSkipVerify`)*
-   - [01-backup-home-assistant-paperless-and-offsite-321.md](./01-backup-home-assistant-paperless-and-offsite-321.md) *(protects Home Assistant & Paperless data currently on `k8s-nobkp`)*
+   - [01-backup-home-assistant-paperless-and-offsite-321.md](./01-backup-home-assistant-paperless-and-offsite-321.md) *(fixes Hyper Backup `04:40` collision/integrity gap and protects Home Assistant PVCs on `k8s-nobkp`)*
    - [03-argocd-cascade-delete-guardrails-and-cmp-tuning.md](./03-argocd-cascade-delete-guardrails-and-cmp-tuning.md) *(eliminates accidental GitOps cascade-delete blast radius)*
    - [05-monitoring-dead-mans-switch-and-alert-gaps.md](./05-monitoring-dead-mans-switch-and-alert-gaps.md) *(ensures alerting & NVMe wear visibility cannot fail silently)*
 

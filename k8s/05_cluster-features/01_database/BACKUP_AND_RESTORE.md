@@ -402,4 +402,5 @@ Now use `postgres-nas-import` as `<SNAPSHOT_NAME>` in **Scenario A** or **Scenar
 * **Major PostgreSQL version upgrades (`pg_dumpall`)**: see [MAJOR_UPGRADE.md](./MAJOR_UPGRADE.md).
 * **Upgrading the Longhorn engine image on `strict-local` PostgreSQL volumes (zero downtime)**: see [LONGHORN_ENGINE_UPGRADE.md](./LONGHORN_ENGINE_UPGRADE.md).
 * **Disk-full / replication-slot WAL exhaustion recovery**: see [database_troubleshooting_guide.md](../../../docs/database_troubleshooting_guide.md).
+* **Full NAS & off-site Hyper Backup schedule/scope**: see [backup_architecture.md](../../../docs/backup_architecture.md).
 * **Why `no-snapshots` is set on `longhorn-strict-local` and `volume-backup-policy: "disabled"` on `system-backup-monthly`**: prevents Longhorn from taking raw, uncoordinated snapshots of running PostgreSQL instances and avoids a Longhorn `v1.13.0` `SystemBackup` deadlock (`isVolumeLastBackupSynced`) when `autoCleanupSnapshotAfterOnDemandBackupCompleted` is enabled.
