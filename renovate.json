@@ -83,6 +83,17 @@
         "/^ghcr\\.io/nilson-aguiar//"
       ],
       "minimumReleaseAge": null
+    },
+    {
+      "description": "Skip AFFiNE 0.27.5 (init-migration fails without config.json) and disable automerge until predeploy config mounts are updated",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "ghcr.io/toeverything/affine"
+      ],
+      "allowedVersions": "!/^v?0\\.27\\.5$/",
+      "automerge": false
     }
   ],
   "labels": [

@@ -8,7 +8,10 @@ spec:
     - name: homelab-workloads
       rules:
         - alert: ContainerOOMKilled
-          expr: (increase(kube_pod_container_status_restarts_total[15m]) > 0) and on(namespace, pod, container) (kube_pod_container_status_last_terminated_reason{reason="OOMKilled"} == 1)
+          # Use increase_prometheus + max by (...) so kube-state-metrics pod rollouts
+          # (which change the scrape instance IP and start new counter series) do not
+          # trigger VictoriaMetrics' zero-baseline heuristic on historical restarts.
+          expr: (max by (namespace, pod, container) (increase_prometheus(kube_pod_container_status_restarts_total[15m])) > 0) and on(namespace, pod, container) (max by (namespace, pod, container) (kube_pod_container_status_last_terminated_reason{reason="OOMKilled"}) == 1)
           for: 0m
           labels:
             severity: warning
@@ -17,7 +20,10 @@ spec:
             description: "Container {{ $labels.container }} in pod {{ $labels.namespace }}/{{ $labels.pod }} restarted after an OOMKill."
 
         - alert: PodFrequentRestarts
-          expr: increase(kube_pod_container_status_restarts_total[30m]) >= 3
+          # Use increase_prometheus + max by (...) to avoid false positives when
+          # kube-state-metrics restarts and exposes existing restart counts (<= 10)
+          # under a new scrape instance IP.
+          expr: max by (namespace, pod, container) (increase_prometheus(kube_pod_container_status_restarts_total[30m])) >= 3
           for: 5m
           labels:
             severity: warning
