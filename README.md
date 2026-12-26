@@ -112,6 +112,7 @@ sudo nix-env -p /nix/var/nix/profiles/system --delete-generations +2
 ## Operations & Runbooks
 
 - [Cluster Shutdown & Physical Relocation Runbook](./docs/cluster_shutdown_and_relocation.md) — safe shutdown and startup scripts ([cluster-shutdown.sh](./scripts/cluster-shutdown.sh), [cluster-startup.sh](./scripts/cluster-startup.sh)) for moving the NixOS PCs and Synology NAS
+- [Backup & Off-Site 3-2-1 Architecture](./docs/backup_architecture.md) — Longhorn, CloudNativePG, NFS StorageClasses, and Synology Hyper Backup schedule/scope
 - [PostgreSQL Backup & Restore Runbook](./k8s/05_cluster-features/01_database/BACKUP_AND_RESTORE.md) — CloudNativePG backups and disaster recovery
 - [CloudNativePG Database Troubleshooting Guide](./docs/database_troubleshooting_guide.md) — replication-slot WAL exhaustion and PVC resize recovery
 - [Alerting Architecture](./docs/alerting_architecture.md) — `VMRule` discovery and placement conventions
