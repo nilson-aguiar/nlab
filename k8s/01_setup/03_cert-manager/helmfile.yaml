@@ -9,7 +9,7 @@ releases:
   - name: cloudflare-token
     namespace: cert-manager-system
     chart: bjw-s/app-template
-    version: 5.5.1
+    version: 5.5.2
     secrets:
       - ./secrets/cloudflare.values.secret.yaml
     values:
