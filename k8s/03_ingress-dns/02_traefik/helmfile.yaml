@@ -27,7 +27,7 @@ releases:
   - name: traefik-auth
     namespace: traefik-system
     chart: bjw-s/app-template
-    version: 5.5.1
+    version: 5.5.2
     secrets:
       - ./secrets/auth.values.secret.yaml
 
