@@ -43,7 +43,7 @@ releases:
   - name: externaldns-pihole-secondary
     namespace: pihole-system
     chart: bjw-s/app-template
-    version: 5.5.1
+    version: 5.5.2
     values:
       - ./values/externaldns-secondary.values.yaml
 
