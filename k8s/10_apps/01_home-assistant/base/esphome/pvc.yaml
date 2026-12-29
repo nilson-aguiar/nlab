@@ -5,8 +5,8 @@ metadata:
   name: esphome-data
 spec:
   accessModes:
-    - ReadWriteMany
-  storageClassName: secondary
+    - ReadWriteOnce
+  storageClassName: longhorn
   resources:
     requests:
       storage: 2Gi

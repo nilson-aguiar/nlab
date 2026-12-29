@@ -5,8 +5,8 @@ metadata:
   name: zigbee2mqtt-data
 spec:
   accessModes:
-    - ReadWriteMany
-  storageClassName: secondary
+    - ReadWriteOnce
+  storageClassName: longhorn
   resources:
     requests:
-      storage: 500Mi
+      storage: 1Gi
