@@ -5,11 +5,11 @@ metadata:
   name: home-assistant-data
 spec:
   accessModes:
-    - ReadWriteMany
-  storageClassName: secondary
+    - ReadWriteOnce
+  storageClassName: longhorn
   resources:
     requests:
-      storage: 1Gi
+      storage: 3Gi
 ---
 kind: PersistentVolumeClaim
 apiVersion: v1
@@ -17,8 +17,8 @@ metadata:
   name: code-server-data
 spec:
   accessModes:
-    - ReadWriteMany
-  storageClassName: secondary
+    - ReadWriteOnce
+  storageClassName: longhorn
   resources:
     requests:
       storage: 2Gi
