@@ -57,6 +57,32 @@ spec:
                 secretKeyRef:
                   name: postgres-superuser
                   key: password
+        - name: install-toyota-trip-logger
+          image: "homeassistant/home-assistant:tag-here"
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              TARGET=/config/custom_components/toyota_trip_logger
+              rm -rf "$TARGET"
+              mkdir -p "$TARGET/translations" "$TARGET/frontend"
+              cp /cm/code/* "$TARGET/"
+              cp /cm/translations/* "$TARGET/translations/"
+              cp /cm/frontend/* "$TARGET/frontend/"
+          volumeMounts:
+            - mountPath: /config
+              name: ha-config-data
+            - mountPath: /cm/code
+              name: toyota-trip-logger-code
+              readOnly: true
+            - mountPath: /cm/translations
+              name: toyota-trip-logger-translations
+              readOnly: true
+            - mountPath: /cm/frontend
+              name: toyota-trip-logger-frontend
+              readOnly: true
       containers:
         - name: home-assistant-app
           image: "homeassistant/home-assistant:tag-here"
@@ -146,6 +172,15 @@ spec:
         - name: d-bus
           hostPath:
             path: /run/dbus
+        - name: toyota-trip-logger-code
+          configMap:
+            name: toyota-trip-logger-code
+        - name: toyota-trip-logger-translations
+          configMap:
+            name: toyota-trip-logger-translations
+        - name: toyota-trip-logger-frontend
+          configMap:
+            name: toyota-trip-logger-frontend
 #        - name: media-volume
 #          hostPath:
 #            path: /tmp/media

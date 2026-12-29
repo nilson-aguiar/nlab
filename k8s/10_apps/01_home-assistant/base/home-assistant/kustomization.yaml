@@ -8,3 +8,26 @@ resources:
   - pvc.yaml
   - service.yaml
   - configmap.yaml
+
+configMapGenerator:
+  - name: toyota-trip-logger-code
+    files:
+      - custom_components/toyota_trip_logger/__init__.py
+      - custom_components/toyota_trip_logger/config_flow.py
+      - custom_components/toyota_trip_logger/const.py
+      - custom_components/toyota_trip_logger/coordinator.py
+      - custom_components/toyota_trip_logger/db.py
+      - custom_components/toyota_trip_logger/device_tracker.py
+      - custom_components/toyota_trip_logger/geocoder.py
+      - custom_components/toyota_trip_logger/manifest.json
+      - custom_components/toyota_trip_logger/sensor.py
+      - custom_components/toyota_trip_logger/services.py
+      - custom_components/toyota_trip_logger/services.yaml
+      - custom_components/toyota_trip_logger/strings.json
+      - custom_components/toyota_trip_logger/websocket.py
+  - name: toyota-trip-logger-translations
+    files:
+      - custom_components/toyota_trip_logger/translations/en.json
+  - name: toyota-trip-logger-frontend
+    files:
+      - custom_components/toyota_trip_logger/frontend/toyota-trip-explorer-card.js

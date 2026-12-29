@@ -1,0 +1,35 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Toyota Trip Logger",
+        "description": "Archive Toyota recent trips permanently in PostgreSQL with cached Nominatim reverse geocoding. Leave Database URL empty to reuse RECORDER_DB_URL in an isolated schema.",
+        "data": {
+          "source_entity": "Source recent trips entity",
+          "db_url": "Custom database URL (optional)",
+          "db_schema": "PostgreSQL schema name",
+          "enable_geocoding": "Enable OpenStreetMap reverse geocoding"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not connect to PostgreSQL or create the schema. Check logs for details.",
+      "invalid_schema": "Schema name must contain only lowercase letters, digits, and underscores (starting with a letter or underscore).",
+      "missing_db_url": "No database URL provided and RECORDER_DB_URL environment variable is not set."
+    },
+    "abort": {
+      "already_configured": "Toyota Trip Logger is already configured for this entity and schema."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Toyota Trip Logger Options",
+        "data": {
+          "source_entity": "Source recent trips entity",
+          "enable_geocoding": "Enable OpenStreetMap reverse geocoding"
+        }
+      }
+    }
+  }
+}
