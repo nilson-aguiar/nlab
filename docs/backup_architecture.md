@@ -3,7 +3,7 @@
 This document describes the end-to-end backup architecture for the `nlab` homelab cluster — covering Longhorn volumes, CloudNativePG PostgreSQL databases, NFS StorageClasses on the Synology DS412+ NAS, and the off-site Synology Hyper Backup job to Google Drive.
 
 > [!NOTE]
-> Synology Hyper Backup details below were audited from the DSM UI screenshots on **2026-12-22**. Pending schedule, security, and PVC coverage fixes are tracked in [actions-2/01-backup-home-assistant-paperless-and-offsite-321.md](../actions-2/01-backup-home-assistant-paperless-and-offsite-321.md).
+> Synology Hyper Backup details below reflect the DSM UI configuration updated on **2027-01-01**, and Longhorn schedules reflect live `backup-daily` execution verified on **2027-01-01**. Remaining optional cleanups and verification checks are tracked in [actions-2/01-backup-home-assistant-paperless-and-offsite-321.md](../actions-2/01-backup-home-assistant-paperless-and-offsite-321.md).
 
 ---
 
@@ -35,7 +35,7 @@ flowchart LR
 
     K_LH -->|"Hyper Backup (checked)"| GD
     K_BKP -->|"Hyper Backup (Home-assistant, paperless-export)"| GD
-    K_NOBKP -.->|"Hyper Backup overrides (paperless-media, consume, nbot)"| GD
+    K_NOBKP -.->|"Hyper Backup overrides (paperless-media, nbot)"| GD
 ```
 
 ---
@@ -47,7 +47,7 @@ flowchart LR
 | **`longhorn`** *(default)* | `driver.longhorn.io` → `nfs://192.168.1.110:/volume1/k8s-backup/longhorn` | `2` replicas, `best-effort` locality, `Retain` | Longhorn `RecurringJob`s in `default` group ([backups.yaml](../k8s/02_storage/02_longhorn-storage/longhorn-custom-definitions/templates/backup/backups.yaml)): `snapshot-daily` (retain `7`), `backup-daily` (retain `6`), `backup-weekly` (retain `4`), `backup-monthly` (retain `1`), `snapshot-cleanup`, `filesystem-trim-weekly`. Metadata-only `system-backup-monthly` (`volume-backup-policy: "disabled"`, retain `2`). |
 | **`longhorn-strict-local`** | `driver.longhorn.io` (`no-snapshots` group) → `nfs://192.168.1.110:/volume1/k8s-backup/longhorn` | `1` replica per CNPG instance, `strict-local`, `Retain` | CNPG cold standby `VolumeSnapshot` ([scheduled-backup.yaml](../k8s/05_cluster-features/01_database/postgres-cluster/scheduled-backup.yaml)) via `VolumeSnapshotClass/longhorn-backup-vsc` (`type: bak`, `backupMode: incremental`, `deletionPolicy: Delete`). Pruned by `CronJob/postgres-backup-prune` (`14` days, `MIN_KEEP=3`, [backup-prune.yaml](../k8s/05_cluster-features/01_database/postgres-cluster/backup-prune.yaml)). |
 | **`backup`** | `k8s-sigs.io/backup-nfs-subdir-external-provisioner` → `192.168.1.110:/volume1/k8s-backup` | Single NAS volume (NFS) | Intended for backed-up NFS folders/PVCs. **Note:** Hyper Backup selects subfolders explicitly rather than the entire share — verify new PVCs are checked after creation. |
-| **`secondary`** | `k8s-sigs.io/secondary-nfs-subdir-external-provisioner` → `192.168.1.110:/volume1/k8s-nobkp` | Single NAS volume (NFS) | Bulk/recreatable data excluded from backups by default, except explicit per-PVC overrides checked in Hyper Backup (`paperless-media` and `paperless-consume`). |
+| **`secondary`** | `k8s-sigs.io/secondary-nfs-subdir-external-provisioner` → `192.168.1.110:/volume1/k8s-nobkp` | Single NAS volume (NFS) | Bulk/recreatable data excluded from backups by default, except explicit per-PVC overrides checked in Hyper Backup (`paperless-media` and `nbot`). |
 
 > [!NOTE]
 > `longhorn-strict-local` uses the job-less `no-snapshots` group so Longhorn does not take crash-inconsistent raw backups of PostgreSQL. `snapshot-cleanup` and `filesystem-trim-weekly` include `no-snapshots` to reclaim removed snapshots and freed blocks. See [BACKUP_AND_RESTORE.md](../k8s/05_cluster-features/01_database/BACKUP_AND_RESTORE.md) for PostgreSQL recovery procedures.
@@ -56,37 +56,38 @@ flowchart LR
 
 ## 3. Nightly Backup & Maintenance Schedule
 
-| UTC Time | `Europe/Amsterdam` (CET / CEST) | Frequency | Job / Component | Source |
+| `Europe/Amsterdam` (CET / CEST) | UTC Equivalent | Frequency | Job / Component | Source |
 | :--- | :--- | :--- | :--- | :--- |
-| `01:00` | `02:00` / `03:00` | Daily | Longhorn `snapshot-daily` (`retain: 7`) | [backups.yaml](../k8s/02_storage/02_longhorn-storage/longhorn-custom-definitions/templates/backup/backups.yaml) |
-| `02:00` | `03:00` / `04:00` | 1st of month | Longhorn `backup-monthly` (`retain: 1`) | [backups.yaml](../k8s/02_storage/02_longhorn-storage/longhorn-custom-definitions/templates/backup/backups.yaml) |
-| `03:00` | `04:00` / `05:00` | Tue–Sun / Mon | Longhorn `backup-daily` (`retain: 6`) / `backup-weekly` (`retain: 4`) | [backups.yaml](../k8s/02_storage/02_longhorn-storage/longhorn-custom-definitions/templates/backup/backups.yaml) |
-| `04:00` | `05:00` / `06:00` | Daily | Longhorn `snapshot-cleanup` (`default`, `no-snapshots`) | [backups.yaml](../k8s/02_storage/02_longhorn-storage/longhorn-custom-definitions/templates/backup/backups.yaml) |
-| `03:40` / `02:40` | **`04:40` local** *(~`05:10` finish)* | Daily | **Synology Hyper Backup `Google Drive 1`** *(current — collides!)* | DS412+ DSM UI |
-| `04:43` | `05:43` / `06:43` | Daily | Home Assistant Automatic Backup (`~225 MiB` `.tar` → `/config/backups` & Synology DSM) | Home Assistant Core |
-| `05:00` | `06:00` / `07:00` | Sundays | Longhorn `filesystem-trim-weekly` (`default`, `no-snapshots`) | [backups.yaml](../k8s/02_storage/02_longhorn-storage/longhorn-custom-definitions/templates/backup/backups.yaml) |
-| `05:30` | `06:30` / `07:30` | Daily | CNPG `ScheduledBackup/postgres-daily` | [scheduled-backup.yaml](../k8s/05_cluster-features/01_database/postgres-cluster/scheduled-backup.yaml) |
-| `06:00` | `07:00` / `08:00` | 1st of month | Longhorn `system-backup-monthly` (`volume-backup-policy: "disabled"`) | [system-backups.yaml](../k8s/02_storage/02_longhorn-storage/longhorn-custom-definitions/templates/backup/system-backups.yaml) |
-| `07:00` / `06:00` | `08:00` local | Daily | CNPG `CronJob/postgres-backup-prune` (`14d`, `MIN_KEEP=3`) | [backup-prune.yaml](../k8s/05_cluster-features/01_database/postgres-cluster/backup-prune.yaml) |
+| `01:00` local | `00:00` / `23:00` *(prev day)* | Daily | Longhorn `snapshot-daily` (`retain: 7`) | [backups.yaml](../k8s/02_storage/02_longhorn-storage/longhorn-custom-definitions/templates/backup/backups.yaml) |
+| `02:00` local | `01:00` / `00:00` | 1st of month | Longhorn `backup-monthly` (`retain: 1`) | [backups.yaml](../k8s/02_storage/02_longhorn-storage/longhorn-custom-definitions/templates/backup/backups.yaml) |
+| `03:00` local | `02:00` / `01:00` | Tue–Sun / Mon | Longhorn `backup-daily` (`retain: 6`) / `backup-weekly` (`retain: 4`) | [backups.yaml](../k8s/02_storage/02_longhorn-storage/longhorn-custom-definitions/templates/backup/backups.yaml) |
+| `04:00` local | `03:00` / `02:00` | Daily | Longhorn `snapshot-cleanup` (`default`, `no-snapshots`) | [backups.yaml](../k8s/02_storage/02_longhorn-storage/longhorn-custom-definitions/templates/backup/backups.yaml) |
+| `05:00` local | `04:00` / `03:00` | Sundays | Longhorn `filesystem-trim-weekly` (`default`, `no-snapshots`) | [backups.yaml](../k8s/02_storage/02_longhorn-storage/longhorn-custom-definitions/templates/backup/backups.yaml) |
+| `05:43` / `06:43` | `04:43` | Daily | Home Assistant Automatic Backup (`~225 MiB` `.tar` → `/config/backups` & Synology DSM) | Home Assistant Core |
+| `06:00` local | `05:00` / `04:00` | 1st of month | Longhorn `system-backup-monthly` (`volume-backup-policy: "disabled"`) | [system-backups.yaml](../k8s/02_storage/02_longhorn-storage/longhorn-custom-definitions/templates/backup/system-backups.yaml) |
+| `06:30` / `07:30` | `05:30` | Daily | CNPG `ScheduledBackup/postgres-daily` | [scheduled-backup.yaml](../k8s/05_cluster-features/01_database/postgres-cluster/scheduled-backup.yaml) |
+| `08:00` local | `07:00` / `06:00` | Daily | CNPG `CronJob/postgres-backup-prune` (`14d`, `MIN_KEEP=3`) | [backup-prune.yaml](../k8s/05_cluster-features/01_database/postgres-cluster/backup-prune.yaml) |
+| **`09:30` local** | `08:30` / `07:30` | Saturdays | **Synology Hyper Backup `Google Drive 1` — Integrity Check** *(first run `2027-01-02`)* | DS412+ DSM UI |
+| **`12:00` local** | `11:00` / `10:00` | Daily | **Synology Hyper Backup `Google Drive 1` — Off-Site Backup** *(updated `2027-01-01`)* | DS412+ DSM UI |
 
-> [!WARNING]
-> **Active Schedule Collision (`04:40` local):** Hyper Backup currently runs daily at **`04:40` local** (observed finishing at `05:10` on `2026-12-22`), overlapping directly with Longhorn's `03:00–04:00 UTC` (`04:00–05:00 CET` / `05:00–06:00 CEST`) write and `snapshot-cleanup` window, and running **before** Home Assistant's `04:43 UTC` (`05:43 CET`) automatic backup, CNPG's `05:30 UTC` PostgreSQL backup, and the `08:00` prune job. Reading `/volume1/k8s-backup/longhorn` while Longhorn writes or prunes block files risks an inconsistent/unrestorable Longhorn backupstore in Google Drive. Reschedule Hyper Backup to **`09:30+` local** (or evening, e.g., **`22:00`**) so it also captures each morning's HA automatic backup — tracked in [actions-2/01](../actions-2/01-backup-home-assistant-paperless-and-offsite-321.md).
+> [!NOTE]
+> **Schedule Verified Collision-Free (`2027-01-01`):** Longhorn CronJobs omit `TIMEZONE` and run on node local time (`Europe/Amsterdam`, verified live: `backup-daily` ran at `02:00 UTC` = `03:00 CET` on `2026-12-31`). The entire `01:00–08:30` local Kubernetes/HA backup and prune window completes cleanly before Hyper Backup's **weekly Integrity Check (`09:30` Saturdays)** and **daily off-site backup (`12:00` local)**.
 
 ---
 
 ## 4. Synology DS412+ Hyper Backup Configuration (`Google Drive 1`)
 
-### Task Settings (Audited `2026-12-22`)
+### Task Settings (Updated `2027-01-01`)
 
 | Setting | Current Value | Notes / Action |
 | :--- | :--- | :--- |
 | **Host** | Synology DS412+ (`192.168.1.110`) | DSM Hyper Backup |
 | **Task Name** | `Google Drive 1` | Single off-site backup task |
-| **Provider / Destination** | Google Drive → `Synology-bkp/bkp` | Verify `Target: ● Off-line` indicator was transient UI reconnect (last run succeeded `22-12-2026 05:10`) |
-| **Schedule** | Daily at `04:40` local | **Change to `09:30+` local** (or `22:00`) to clear the `01:00–08:30` K8s backup/prune window |
+| **Provider / Destination** | Google Drive → `Synology-bkp/bkp` | Verify `Target` shows `Online` after the `12:00` run |
+| **Schedule** | **Daily at `12:00` local** *(updated `2027-01-01`)* | Rescheduled from `04:40` — cleanly clears the `01:00–08:30` K8s/HA backup & prune window |
 | **File Filters** | `Off` | — |
-| **Client-side Encryption** | **Disabled** *(padlock with `×`)* | Data is readable in Google Drive without a client-side key. Enabling requires creating a **new** Hyper Backup task and storing the `.pem` key/passphrase outside Vaultwarden. |
-| **Integrity Check** | `Not performed yet` | Configure a scheduled weekly/monthly integrity check (with data check) and run one immediately |
+| **Client-side Encryption** | **Disabled (accepted)** | Risk accepted on `2027-01-01` — Google account encryption is treated as sufficient |
+| **Integrity Check** | **Weekly (Saturdays at `09:30` local)** | Enabled `2027-01-01` (first scheduled run `2027-01-02`) |
 | **Rotation** | *Not yet audited* | Verify Smart Recycle / version retention is enabled |
 | **Application Backup** | `Hyper Backup` | — |
 
@@ -108,7 +109,7 @@ flowchart LR
 | Folder | Selected? | Purpose & Notes |
 | :--- | :--- | :--- |
 | `paperless-paperless-media-pvc-7feba3f3-bcfc-4a57-b8ca-9ad251af1c43` | **Yes** | Verified **`275 MiB`** — original & archived Paperless PDFs backed up directly as plain readable files. **Caveat:** selection is tied to the exact PVC UUID folder name — recreating the PVC breaks backup coverage unless re-selected (or moved to `backup`). |
-| `paperless-paperless-consume-pvc-61dc15e9-fa15-4e2b-a74e-9cf29af69cea` | **Yes** | Verified **`0 B`** (empty transient Paperless inbox) — **recommended to uncheck** |
+| `paperless-paperless-consume-pvc-61dc15e9-fa15-4e2b-a74e-9cf29af69cea` | **No** *(unchecked `2027-01-01`)* | Verified **`0 B`** (empty transient Paperless inbox). |
 | `home-assistant-home-assistant-data-pvc-47e4b751-08af-4a02-bfaf-ff22391d8d82` | **No** | **Migrated to `longhorn` (`3Gi`, `2026-12-29`)** — archived on NAS as `archived-home-assistant-home-assistant-data-*` (keep 48h fallback, then safe cleanup candidate). |
 | `home-assistant-zigbee2mqtt-data-pvc-0689a836-f8dc-4155-8c1b-d6886a303f35` | **No** | **Migrated to `longhorn` (`1Gi`, `2026-12-27`)** — archived on NAS as `archived-home-assistant-zigbee2mqtt-data-*` (keep 48h fallback, then safe cleanup candidate). |
 | `home-assistant-matter-server-data-pvc-fa314da3-0189-4bd2-ae43-78173e4b3906` | **No** | **Migrated to `longhorn` (`1Gi`, `2026-12-27`)** — archived on NAS as `archived-home-assistant-matter-server-data-*` (keep 48h fallback, then safe cleanup candidate). |
@@ -130,7 +131,7 @@ Longhorn and Hyper Backup archives alone are not sufficient after a total site o
 - **Git repository**: `nilson-aguiar/nlab` (all declarative NixOS, Helmfile, and Kustomize manifests).
 - **SOPS `age` private key**: `~/.config/sops/age/keys.txt` (needed to decrypt `*.values.secret.yaml` and NixOS secrets).
 - **PostgreSQL cluster secrets**: `postgres-superuser` and `postgres-app` (see [actions-2/04](../actions-2/04-database-least-privilege-dr-secrets-and-tuning.md) — `superuser-secret.yaml` currently contains only metadata annotations, not encrypted credentials).
-- **Hyper Backup encryption key / passphrase**: `.pem` file and password (if/when client-side encryption is enabled on a new Hyper Backup task).
+- **Hyper Backup encryption key / passphrase**: *N/A* (client-side encryption disabled; Google account encryption accepted on `2027-01-01` — revisit if a new encrypted task is ever created).
 
 ---
 
