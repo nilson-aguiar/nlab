@@ -36,14 +36,23 @@ packages:
 
 **Why vendored, and changes made vs upstream** (see the header comment in the
 vendored file for the authoritative, always-current list):
-1. `external_components` `source` pinned to a fixed m5stack commit (was tracking
-   `main`) for reproducible builds.
-2. `ltr_als_ps`: added `id:` to the `ambient_light` and proximity (`ps_counts`)
-   sub-sensors so the main config can read them for auto-brightness and the
-   proximity greeting (upstream exposes a name only, no id).
+1. `external_components` sources pinned to fixed SHAs on `m5stack/esphome`
+   (upstream tracks floating `@feat-*` branches) for reproducible builds.
+2. `name_add_mac_suffix: false` (upstream uses `true`) to preserve the existing
+   `stackchan` device and entity IDs in Home Assistant.
+3. Added `id:` fields required by `stackchan.yaml`: `battery_charging_sensor`,
+   `battery_level_sensor`, `ambient_light_sensor`, `proximity_sensor`, and
+   `m5cores3_lcd`.
+4. Voice Assistant half-duplex I2S audio compatibility: `es7210` `audio_adc` and
+   `mic` kept at `sample_rate: 16000` (upstream uses `48000`), `audio_mixer`
+   source timeouts lowered to `500ms` (upstream uses `10s`) to release the
+   shared I2S bus promptly, and `speaker_media_player` set to `name: None` to
+   preserve `media_player.stackchan`.
+5. `esp32_camera`: added `idle_framerate: 0 fps` to stop idle frame captures
+   and save battery while keeping on-demand streaming available in HA.
 
 When upstream ships a fix, re-fetch the official file (above), re-apply changes
-1 & 2, bump the pinned commit, and update the vendored copy's header.
+1–5, bump the pinned SHAs, and update the vendored copy's header.
 
 ## Key Configuration Constraints
 1. **Power Sequence (AW9523B)**: Set `BOOST_EN` to true first to allow boost circuit to boot up before enabling `BUS_OUT_EN` or `USB_OTG_EN`.

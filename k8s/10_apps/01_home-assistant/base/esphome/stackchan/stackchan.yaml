@@ -9,7 +9,7 @@ esphome:
   friendly_name: ${friendly_name}
   project:
     name: m5stack.stackchan-bsp
-    version: 2026.3.0
+    version: 2026.11.0
   # Force the LCD backlight to 30% on every boot. Priority -100 runs late, after
   # the AXP2101 backlight rail (DLDO1) is initialized, so the set always sticks.
   on_boot:
@@ -20,6 +20,8 @@ esphome:
         - light.turn_on:
             id: lcd_backlight
             brightness: 30%
+        - lambda: 'id(display_awake) = true;'
+        - script.execute: display_sleep_timer
 
 # Import the vendored Stack-chan BSP from THIS repo (public, so no token needed).
 # The BSP file is committed at the path below; ESPHome fetches it at compile time.
@@ -45,6 +47,10 @@ ota:
   - id: !extend ota_esphome
     password: !secret stackchan__ota_password
 
+# Override BSP logger level (DEBUG -> INFO) to reduce idle Wi-Fi/CPU overhead.
+logger:
+  level: INFO
+
 # Network & API setup (uses secrets.yaml from your ESPHome Dashboard)
 wifi:
   ssid: !secret wifi_ssid
@@ -68,30 +74,74 @@ globals:
   - id: face_state
     type: int
     initial_value: "0" # 0=Idle, 1=Listening, 2=Thinking, 3=Speaking
+  - id: display_awake
+    type: bool
+    initial_value: "true"
+
+# Display sleep/wake helpers. Wakes on wake word, proximity, screen touch, or
+# head touch; sleeps after 2 minutes idle when nobody is near and Auto Sleep is on.
+script:
+  - id: wake_display
+    mode: restart
+    then:
+      - lambda: |-
+          id(display_awake) = true;
+          if (!id(lcd_backlight).current_values.is_on()) {
+            float b = 0.30f;
+            if (id(auto_brightness_enabled).state && !isnan(id(ambient_light_sensor).state)) {
+              float lux = id(ambient_light_sensor).state;
+              b = 0.15f + (lux / 500.0f) * 0.85f;
+              if (b < 0.15f) b = 0.15f;
+              if (b > 1.0f) b = 1.0f;
+            }
+            auto call = id(lcd_backlight).turn_on();
+            call.set_brightness(b);
+            call.set_transition_length(250);
+            call.perform();
+          }
+      - script.execute: display_sleep_timer
+
+  - id: display_sleep_timer
+    mode: restart
+    then:
+      - delay: 2min
+      - if:
+          condition:
+            and:
+              - switch.is_on: auto_sleep_display
+              - binary_sensor.is_off: person_near
+              - lambda: 'return id(face_state) == 0;'
+          then:
+            - lambda: 'id(display_awake) = false;'
+            - light.turn_off:
+                id: lcd_backlight
+                transition_length: 1s
 
 # Voice assistant pipeline integration
 # On-device wake word detection
 micro_wake_word:
   id: mww
   microphone:
-    microphone: i2s_mic
+    microphone: mic
   models:
     - model: "https://github.com/esphome/micro-wake-word-models/raw/main/models/v2/hey_jarvis.json"
   # Wake word detected -> launch the voice assistant pipeline.
   # Without this trigger nothing starts the conversation.
   on_wake_word_detected:
+    - script.execute: wake_display
     - voice_assistant.start:
         wake_word: !lambda return wake_word;
 
 voice_assistant:
   id: va
   microphone:
-    microphone: i2s_mic
-  # Use the media player the BSP already wraps around i2s_speaker
+    microphone: mic
+  # Use the media player the BSP already wraps around the speaker mixer
   # (speaker: and media_player: are mutually exclusive).
-  media_player: va_media_player
+  media_player: speaker_media_player
   micro_wake_word: mww
   on_listening:
+    - script.execute: wake_display
     - lambda: 'id(face_state) = 1;'
     # Turn light bar blue
     - light.turn_on:
@@ -154,7 +204,13 @@ voice_assistant:
           not:
             media_player.is_announcing:
         timeout: 30s
+    - wait_until:
+        condition:
+          not:
+            speaker.is_playing: hw_speaker
+        timeout: 5s
     - micro_wake_word.start:
+    - script.execute: display_sleep_timer
   # If the pipeline errors (e.g. TTS/playback failure) reset state and resume
   # listening, so the robot never gets stuck and stops answering the wake word.
   on_error:
@@ -165,7 +221,13 @@ voice_assistant:
           not:
             media_player.is_announcing:
         timeout: 10s
+    - wait_until:
+        condition:
+          not:
+            speaker.is_playing: hw_speaker
+        timeout: 5s
     - micro_wake_word.start:
+    - script.execute: display_sleep_timer
 
 # Interval to trigger random blinks and eye shifts
 interval:
@@ -212,7 +274,9 @@ interval:
     then:
       - if:
           condition:
-            switch.is_on: auto_brightness_enabled
+            and:
+              - switch.is_on: auto_brightness_enabled
+              - lambda: 'return id(display_awake);'
           then:
             - lambda: |-
                 float lux = id(ambient_light_sensor).state;
@@ -226,24 +290,6 @@ interval:
                 call.set_transition_length(1000);
                 call.perform();
 
-# Battery monitoring via the AXP2101 PMU. Exposes "Battery Level" (%) to Home
-# Assistant (device_class: battery) and gives an id we read in the display
-# lambda to render the percentage in the top-right corner of the face.
-sensor:
-  - platform: axp2101
-    axp2101_id: axp2101_pmu
-    update_interval: 30s
-    battery_level:
-      id: battery_level_sensor
-      name: "Battery Level"
-    battery_voltage:
-      name: "Battery Voltage"
-    # Charging status is a binary_sensor, but this component wires it up as a
-    # nested key on the same axp2101 sensor platform entry.
-    battery_charging:
-      id: battery_charging_sensor
-      name: "Battery Charging"
-
 # Toggle (exposed to HA) for ambient-light auto-brightness. When on, the 30s
 # interval drives the LCD backlight from the ambient_light sensor; when off, the
 # backlight stays where you (or the 30% boot default) set it.
@@ -254,6 +300,48 @@ switch:
     icon: mdi:brightness-auto
     optimistic: true
     restore_mode: RESTORE_DEFAULT_ON
+
+  - platform: template
+    name: "Auto Sleep Display"
+    id: auto_sleep_display
+    icon: mdi:sleep
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    on_turn_on:
+      - script.execute: display_sleep_timer
+    on_turn_off:
+      - script.stop: display_sleep_timer
+      - script.execute: wake_display
+
+# Wake display on screen touch.
+touchscreen:
+  - id: !extend touch
+    on_touch:
+      - script.execute: wake_display
+
+# Wake display on head capacitive touch (Si12T).
+text_sensor:
+  - id: !extend head_touch_left
+    on_value:
+      - if:
+          condition:
+            lambda: 'return x != "No touch";'
+          then:
+            - script.execute: wake_display
+  - id: !extend head_touch_middle
+    on_value:
+      - if:
+          condition:
+            lambda: 'return x != "No touch";'
+          then:
+            - script.execute: wake_display
+  - id: !extend head_touch_right
+    on_value:
+      - if:
+          condition:
+            lambda: 'return x != "No touch";'
+          then:
+            - script.execute: wake_display
 
 # Proximity greeting: ltr_als_ps proximity counts rise as someone approaches.
 # analog_threshold converts that to on/off with hysteresis, so the greeting
@@ -267,6 +355,7 @@ binary_sensor:
       upper: 500
       lower: 300
     on_press:
+      - script.execute: wake_display
       # Only greet when idle so we never interrupt an active conversation.
       - if:
           condition:
@@ -292,6 +381,8 @@ binary_sensor:
                   lambda: 'return id(face_state) == 0;'
                 then:
                   - light.turn_off: stackchan_light_bar
+    on_release:
+      - script.execute: display_sleep_timer
 
 # Font used to render the battery percentage on the LCD (BSP defines none).
 # gfonts:// is fetched automatically by ESPHome at compile time.
