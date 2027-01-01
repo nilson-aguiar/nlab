@@ -28,7 +28,11 @@
 #      - speaker_media_player `name: None` to preserve `media_player.stackchan`.
 #   5. esp32_camera: added `idle_framerate: 0 fps` to stop idle frame captures
 #      and save battery while keeping on-demand streaming available in HA.
-# To update: re-fetch upstream at a new commit, re-apply 1-5, bump the SHAs.
+#   6. BMI270 IMU continuous sensors: added `throttle` + `delta` filters on
+#      the 9 noisy float sensors (accel, pitch/roll, gyro, temperature) to
+#      stop 20 Hz resting-noise spam to HA/Postgres while keeping the 50ms
+#      motion hub responsive for discrete moving/shake/orientation events.
+# To update: re-fetch upstream at a new commit, re-apply 1-6, bump the SHAs.
 # -----------------------------------------------------------------------------
 ---
 substitutions:
@@ -592,34 +596,58 @@ sensor:
   - platform: motion
     type: acceleration_x
     name: "IMU Acceleration X"
+    filters:
+      - throttle: 1s
+      - delta: 0.05
 
   - platform: motion
     type: acceleration_y
     name: "IMU Acceleration Y"
+    filters:
+      - throttle: 1s
+      - delta: 0.05
 
   - platform: motion
     type: acceleration_z
     name: "IMU Acceleration Z"
+    filters:
+      - throttle: 1s
+      - delta: 0.05
 
   - platform: motion
     type: pitch
     name: "IMU Pitch"
+    filters:
+      - throttle: 1s
+      - delta: 2.0
 
   - platform: motion
     type: roll
     name: "IMU Roll"
+    filters:
+      - throttle: 1s
+      - delta: 2.0
 
   - platform: motion
     type: gyroscope_x
     name: "IMU Gyroscope X"
+    filters:
+      - throttle: 1s
+      - delta: 2.0
 
   - platform: motion
     type: gyroscope_y
     name: "IMU Gyroscope Y"
+    filters:
+      - throttle: 1s
+      - delta: 2.0
 
   - platform: motion
     type: gyroscope_z
     name: "IMU Gyroscope Z"
+    filters:
+      - throttle: 1s
+      - delta: 2.0
 
   # Which side faces up, in 90° steps (NaN while the board lies flat).
   - platform: motion
@@ -630,6 +658,9 @@ sensor:
   - platform: bmi270
     type: temperature
     name: "IMU Temperature"
+    filters:
+      - throttle: 60s
+      - delta: 0.5
 
   # BMM150 magnetometer behind the BMI270's aux interface; enable together
   # with `motion.aux_device: BMM150`.

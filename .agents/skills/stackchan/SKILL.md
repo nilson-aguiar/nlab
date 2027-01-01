@@ -50,9 +50,13 @@ vendored file for the authoritative, always-current list):
    preserve `media_player.stackchan`.
 5. `esp32_camera`: added `idle_framerate: 0 fps` to stop idle frame captures
    and save battery while keeping on-demand streaming available in HA.
+6. BMI270 IMU continuous sensors: added `throttle` + `delta` filters on the 9
+   noisy float sensors (accel, pitch/roll, gyro, temperature) to stop 20 Hz
+   resting-noise spam to HA/Postgres while keeping the 50ms motion hub
+   responsive for discrete moving/shake/orientation events.
 
 When upstream ships a fix, re-fetch the official file (above), re-apply changes
-1–5, bump the pinned SHAs, and update the vendored copy's header.
+1–6, bump the pinned SHAs, and update the vendored copy's header.
 
 ## Key Configuration Constraints
 1. **Power Sequence (AW9523B)**: Set `BOOST_EN` to true first to allow boost circuit to boot up before enabling `BUS_OUT_EN` or `USB_OTG_EN`.
