@@ -1,0 +1,4 @@
+{
+  "name": "openobserve",
+  "description": "OpenObserve integration providing native MCP server access via a SOPS-authenticated bridge and a direct REST API helper."
+}

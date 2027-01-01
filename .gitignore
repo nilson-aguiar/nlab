@@ -6,3 +6,8 @@
 # Local database backups
 *.sql.gz
 secret_*_backup.yaml
+
+# Plaintext agent plugin env files (commit only *.enc.env and *.env.example)
+.agents/plugins/*/secrets/*.env
+!.agents/plugins/*/secrets/*.enc.env
+!.agents/plugins/*/secrets/*.env.example
