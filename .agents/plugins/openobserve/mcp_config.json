@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "openobserve-mcp": {
+      "command": ".agents/plugins/openobserve/scripts/oo-mcp-server.sh"
+    }
+  }
+}
