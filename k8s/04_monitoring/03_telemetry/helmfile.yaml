@@ -38,3 +38,10 @@ releases:
       - ./secrets/openobserve.values.secret.yaml
     values:
       - ./values/openobserve.values.yaml
+
+  - name: syslog-collector
+    namespace: monitoring
+    chart: open-telemetry/opentelemetry-collector
+    version: 0.185.2
+    values:
+      - ./values/syslog.values.yaml
