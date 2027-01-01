@@ -1,0 +1,108 @@
+# Remote Syslog receiver (UDP 514 -> OpenTelemetry Collector -> OpenObserve)
+# Receives RFC 3164 syslog from network gear (e.g. Zyxel DX5401-B1, UniFi APs)
+# and forwards to the cluster's existing opentelemetry-collector over OTLP/HTTP.
+
+fullnameOverride: syslog-collector
+
+mode: deployment
+replicaCount: 1
+
+image:
+  repository: "ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib"
+  pullPolicy: IfNotPresent
+  tag: ""
+  digest: ""
+
+command:
+  name: "otelcol-contrib"
+  extraArgs: []
+
+useGOMEMLIMIT: true
+
+resources:
+  requests:
+    cpu: 25m
+    memory: 64Mi
+  limits:
+    cpu: 200m
+    memory: 256Mi
+
+# Disable all default collector ports and expose only unprivileged UDP 5514
+# mapped to standard syslog UDP 514 on the MetalLB LoadBalancer service.
+ports:
+  otlp:
+    enabled: false
+  otlp-http:
+    enabled: false
+  jaeger-compact:
+    enabled: false
+  jaeger-thrift:
+    enabled: false
+  jaeger-grpc:
+    enabled: false
+  zipkin:
+    enabled: false
+  metrics:
+    enabled: false
+  syslog-udp:
+    enabled: true
+    containerPort: 5514
+    servicePort: 514
+    protocol: UDP
+
+service:
+  enabled: true
+  type: LoadBalancer
+  # Preserves the real LAN source IP (e.g. 192.168.1.1) and announces via MetalLB
+  # only from the node hosting the pod.
+  externalTrafficPolicy: Local
+  annotations:
+    metallb.io/loadBalancerIPs: "192.168.1.210"
+
+ingress:
+  enabled: false
+
+config:
+  receivers:
+    jaeger: null
+    otlp: null
+    prometheus: null
+    zipkin: null
+    udplog:
+      listen_address: "0.0.0.0:5514"
+      one_log_per_packet: true
+      add_attributes: true
+      resolve_names: false
+      operators:
+        - id: syslog_parser
+          type: syslog_parser
+          protocol: rfc3164
+          location: Europe/Amsterdam
+          allow_skip_pri_header: true
+          allow_rfc3339_timestamp: true
+          allow_second_fractions: true
+          on_error: send_quiet
+  processors:
+    resource/syslog:
+      attributes:
+        - key: service.name
+          value: syslog
+          action: upsert
+    batch:
+      send_batch_size: 256
+      send_batch_max_size: 512
+      timeout: 5s
+  exporters:
+    debug: null
+    otlphttp/collector:
+      endpoint: http://opentelemetry-collector.monitoring.svc.cluster.local:4318
+      tls:
+        insecure: true
+  service:
+    pipelines:
+      traces: null
+      metrics: null
+      logs:
+        receivers: [udplog]
+        processors: [memory_limiter, resource/syslog, batch]
+        exporters: [otlphttp/collector]
